@@ -118,7 +118,9 @@ fun SettingsScreen(settings: Settings, onImport: () -> Unit, onExport: () -> Uni
 
         HorizontalDivider()
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
-        Text("Gym Helper $version", style = MaterialTheme.typography.bodySmall)
+        val built = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")
+            .format(java.time.Instant.ofEpochMilli(gymhelper.app.BuildConfig.BUILD_TIME).atZone(java.time.ZoneId.systemDefault()))
+        Text("Gym Helper $version · built $built", style = MaterialTheme.typography.bodySmall)
     }
 }
 
