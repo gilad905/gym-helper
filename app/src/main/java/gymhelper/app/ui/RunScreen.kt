@@ -210,10 +210,8 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // Listed in the order you'll do them: finished ones first, then what's ahead.
-            val order = (workout?.exercises?.indices?.filter { it in done } ?: emptyList()) +
-                ahead + (workout?.exercises?.indices?.filter { it !in done && it !in ahead } ?: emptyList())
-            order.forEach { i ->
+            // Always in plan order; done ones stay in place, ticked, and are skipped when moving on.
+            workout?.exercises?.indices?.forEach { i ->
                 val e = workout?.exercises?.getOrNull(i) ?: return@forEach
                 ExerciseCard(
                     wi, i, e, locked,

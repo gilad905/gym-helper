@@ -3,6 +3,7 @@ package gymhelper.app.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings as SysSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -101,8 +103,39 @@ fun SettingsScreen(settings: Settings, onImport: () -> Unit, onExport: () -> Uni
         )
 
         HorizontalDivider()
+        SectionTitle(Icons.Filled.SystemUpdate, "Updating the app")
+        Text(
+            "Samsung's Auto Blocker stops installs from outside the Play Store. Turn it off under Security, install the update, then turn it back on.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { openSecuritySettings(ctx) }) { Text("Security settings") }
+            OutlinedButton(onClick = {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("Download latest") }
+        }
+
+        HorizontalDivider()
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
         Text("Gym Helper $version", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private const val RELEASES_URL = "https://github.com/gilad905/gym-helper/releases/latest"
+
+/** Opens the phone's security settings (Samsung: Security and privacy, where Auto Blocker lives). */
+private fun openSecuritySettings(ctx: Context) {
+    val tries = listOf(
+        Intent(SysSettings.ACTION_SECURITY_SETTINGS),
+        Intent(SysSettings.ACTION_SETTINGS),
+    )
+    for (i in tries) {
+        try {
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: ActivityNotFoundException) {
+        }
     }
 }
 

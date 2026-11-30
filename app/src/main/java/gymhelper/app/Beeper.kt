@@ -4,7 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -36,21 +37,53 @@ object Beeper {
             .setAudioAttributes(attrs)
             .build()
         am.requestAudioFocus(focus)
-        val tone = try {
-            ToneGenerator(AudioManager.STREAM_ALARM, 100)
-        } catch (e: RuntimeException) {
+        // The whole pattern is rendered into one sound clip, so the beeps are evenly spaced
+        // (timed separately, the last beep of a group tended to come late).
+        val pcm = pattern
+        val track = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        } catch (e: Exception) {
             am.abandonAudioFocusRequest(focus)
             return
         }
-        // Three beeps, a short pause, then three more.
-        val times = listOf(0L, 400L, 800L, 1700L, 2100L, 2500L)
-        for (t in times) {
-            handler.postDelayed({ tone.startTone(ToneGenerator.TONE_PROP_BEEP, 220) }, t)
-        }
+        track.write(pcm, 0, pcm.size)
+        track.play()
         handler.postDelayed({
-            tone.release()
+            track.release()
             am.abandonAudioFocusRequest(focus)
-        }, 3200)
+        }, pcm.size * 1000L / RATE + 300)
+    }
+
+    private const val RATE = 44100
+
+    /** Three beeps, a pause, three more. Beep 200 ms every 400 ms; 1 s between the groups. */
+    private val pattern: ShortArray by lazy {
+        val beepMs = 200
+        val starts = listOf(0, 400, 800, 1800, 2200, 2600)
+        val total = (starts.last() + beepMs + 50) * RATE / 1000
+        val out = ShortArray(total)
+        val beepLen = beepMs * RATE / 1000
+        val fade = 5 * RATE / 1000
+        for (startMs in starts) {
+            val off = startMs * RATE / 1000
+            for (i in 0 until beepLen) {
+                val env = minOf(1.0, i / fade.toDouble(), (beepLen - i) / fade.toDouble())
+                val v = kotlin.math.sin(2 * Math.PI * 1000.0 * i / RATE) * env * 0.9
+                out[off + i] = (v * Short.MAX_VALUE).toInt().toShort()
+            }
+        }
+        out
     }
 
     private fun vibrate(context: Context) {
@@ -60,6 +93,6 @@ object Beeper {
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 220, 180, 220, 180, 720, 180, 220, 180, 220, 180), -1))
+        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 200, 200, 200, 200, 800, 200, 200, 200, 200, 200), -1))
     }
 }
