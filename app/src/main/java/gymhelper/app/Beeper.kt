@@ -13,7 +13,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 
 /**
- * Three short beeps on the alarm stream (speaker and headphones together, follows the alarm
+ * Two groups of three short beeps on the alarm stream (speaker and headphones together, follows the alarm
  * volume), briefly ducking any music, plus a vibration.
  */
 object Beeper {
@@ -42,13 +42,15 @@ object Beeper {
             am.abandonAudioFocusRequest(focus)
             return
         }
-        for (i in 0 until 3) {
-            handler.postDelayed({ tone.startTone(ToneGenerator.TONE_PROP_BEEP, 220) }, i * 400L)
+        // Three beeps, a short pause, then three more.
+        val times = listOf(0L, 400L, 800L, 1700L, 2100L, 2500L)
+        for (t in times) {
+            handler.postDelayed({ tone.startTone(ToneGenerator.TONE_PROP_BEEP, 220) }, t)
         }
         handler.postDelayed({
             tone.release()
             am.abandonAudioFocusRequest(focus)
-        }, 1500)
+        }, 3200)
     }
 
     private fun vibrate(context: Context) {
@@ -58,6 +60,6 @@ object Beeper {
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 220, 180, 220, 180), -1))
+        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 220, 180, 220, 180, 720, 180, 220, 180, 220, 180), -1))
     }
 }

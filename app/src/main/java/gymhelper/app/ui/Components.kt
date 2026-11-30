@@ -266,8 +266,8 @@ fun ExerciseCard(
                 if (!exercise.isTextProp(p.key)) return@forEachIndexed
                 if (locked) {
                     HorizontalDivider()
-                    Text(p.key, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(p.value, style = MaterialTheme.typography.bodyMedium)
+                    Text(p.key, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(p.value, style = MaterialTheme.typography.bodyLarge)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EditField(p.value, { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
