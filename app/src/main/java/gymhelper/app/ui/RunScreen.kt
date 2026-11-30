@@ -111,7 +111,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 color = colors.container,
                 contentColor = colors.content,
                 shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth().clickable { scope.launch { scroll.animateScrollTo(0) } },
+                modifier = Modifier.fillMaxWidth().clickable { scope.launch { scroll.scrollTo(0) } },
             ) {
                 // Just the current exercise and the timer.
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,7 +252,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
             ) {
                 Icon(icon, null, Modifier.size(32.dp))
                 Spacer(Modifier.width(12.dp))
-                Text(t.action, style = MaterialTheme.typography.headlineSmall)
+                Text(t.action, fontSize = 24.sp, fontWeight = FontWeight.Medium) // fixed size, ignores the text size setting
             }
         }
     }

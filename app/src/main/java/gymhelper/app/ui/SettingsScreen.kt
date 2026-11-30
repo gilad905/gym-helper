@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
@@ -35,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import gymhelper.app.AppState
 import gymhelper.app.Settings
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(settings: Settings, onImport: () -> Unit, onExport: () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
@@ -64,6 +70,23 @@ fun SettingsScreen(settings: Settings, onImport: () -> Unit, onExport: () -> Uni
             OutlinedButton(onClick = { openNotificationSettings(ctx) }) { Text("Settings") }
         }
         SwitchRow("Keep screen on during workouts", settings.keepScreenOn) { v -> AppState.updateSettings { it.copy(keepScreenOn = v) } }
+
+        HorizontalDivider()
+        SectionTitle(Icons.Filled.FormatSize, "Text size")
+        Text(
+            "The running timer and the big action button keep their size.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            TextSizeNames.forEachIndexed { i, name ->
+                SegmentedButton(
+                    selected = settings.textSize == i,
+                    onClick = { AppState.updateSettings { it.copy(textSize = i) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, TextSizeNames.size),
+                ) { Text(name) }
+            }
+        }
 
         HorizontalDivider()
         SectionTitle(Icons.Filled.Folder, "Plan files")

@@ -36,6 +36,8 @@ data class Settings(
     val muted: Boolean = false,
     val vibrate: Boolean = true,
     val keepScreenOn: Boolean = true,
+    /** 0 = small, 1 = normal, 2 = large. Doesn't affect the big timer or the main button. */
+    val textSize: Int = 1,
 )
 
 class GymApp : Application() {
