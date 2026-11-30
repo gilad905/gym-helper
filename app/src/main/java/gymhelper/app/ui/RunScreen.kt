@@ -1,5 +1,17 @@
 package gymhelper.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,9 +92,44 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
     // The current machine's card is open; the others are collapsed. Moving on re-opens the new one.
     var expanded by remember(step.exerciseIndex) { mutableStateOf(setOf(step.exerciseIndex)) }
 
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    // Where the big timer card sits in the scrolling content; once it's mostly scrolled out of
+    // view, a slim copy of it stays pinned at the top.
+    var cardTop by remember { mutableIntStateOf(0) }
+    var cardHeight by remember { mutableIntStateOf(Int.MAX_VALUE / 2) }
+    val folded = scroll.value > cardTop + cardHeight * 0.6f
+    val timeText = Durations.format(((remaining + 999) / 1000).toInt())
+
     Column(modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = folded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Surface(
+                color = colors.container,
+                contentColor = colors.content,
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth().clickable { scope.launch { scroll.animateScrollTo(0) } },
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(stageIcon(stage), null, Modifier.size(24.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.headline + if (run.paused) " (paused)" else "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        t.exercise?.let {
+                            Text(it.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (hasTimer) {
+                        Text(timeText, fontSize = 32.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LinearProgressIndicator(
@@ -101,7 +148,13 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 )
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = colors.container, contentColor = colors.content)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = colors.container, contentColor = colors.content),
+                modifier = Modifier.onGloballyPositioned { c ->
+                    cardTop = c.positionInParent().y.toInt()
+                    cardHeight = c.size.height
+                },
+            ) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(stageIcon(stage), null, Modifier.size(32.dp))
@@ -112,7 +165,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                     t.detail?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                     if (hasTimer) {
                         Text(
-                            Durations.format(((remaining + 999) / 1000).toInt()),
+                            timeText,
                             fontSize = 88.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
