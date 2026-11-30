@@ -30,10 +30,15 @@ data class Step(
 )
 
 object Steps {
-    fun build(workout: Workout, transitionSec: Int, defaultRestSec: Int): List<Step> {
+    fun build(workout: Workout, transitionSec: Int, defaultRestSec: Int): List<Step> =
+        build(workout, workout.exercises.indices.toList(), transitionSec, defaultRestSec)
+
+    /** Steps for the exercises in [order] (indexes into the workout), with transitions between them. */
+    fun build(workout: Workout, order: List<Int>, transitionSec: Int, defaultRestSec: Int): List<Step> {
         val out = mutableListOf<Step>()
-        workout.exercises.forEachIndexed { i, e ->
-            val last = i == workout.exercises.lastIndex
+        order.forEachIndexed { k, i ->
+            val e = workout.exercises[i]
+            val last = k == order.lastIndex
             when (e.type) {
                 ExerciseType.TREADMILL -> {
                     val w = e.effectiveWarmup
@@ -67,7 +72,7 @@ object Steps {
                     }
                 }
             }
-            if (!last) out += Step(StepKind.TRANSITION, i + 1, 1, 1, transitionSec, autoStart = true)
+            if (!last) out += Step(StepKind.TRANSITION, order[k + 1], 1, 1, transitionSec, autoStart = true)
         }
         return out
     }
@@ -99,6 +104,36 @@ data class RunState(
         endsAt != null -> (endsAt - now).coerceAtLeast(0)
         else -> (step?.durationSec ?: 0) * 1000L
     }
+
+    private fun isWork(st: Step) = st.kind == StepKind.SET || st.kind == StepKind.TIMED
+
+    /** Exercises with at least one set/phase already behind you (not counting the current one). */
+    fun doneExercises(): Set<Int> {
+        val before = steps.take(index).filter { isWork(it) }.map { it.exerciseIndex }.toSet()
+        val cur = step
+        return if (cur != null && isWork(cur)) before - cur.exerciseIndex else before
+    }
+
+    /** Exercises still ahead, in the order they'll come (the current one first). */
+    fun remainingOrder(): List<Int> = steps.drop(index).filter { isWork(it) }.map { it.exerciseIndex }.distinct()
+
+    /** 1-based position of the current machine among all machines visited so far. */
+    fun machineNumber(): Int =
+        (steps.take(index).filter { isWork(it) }.map { it.exerciseIndex } + listOfNotNull(step?.exerciseIndex)).distinct().size
+
+    /**
+     * True when you're between machines: moving to the next one, or at its first set and not
+     * started yet. Then any remaining exercise can be picked as the next one.
+     */
+    val canChooseNext: Boolean
+        get() {
+            val st = step ?: return false
+            if (st.kind == StepKind.TRANSITION) return true
+            if (!isWork(st) || counting || paused) return false
+            if (st.set != 1 || (st.phase != null && st.phase != "WARMUP")) return false
+            // Nothing of this exercise done yet.
+            return steps.take(index).none { it.exerciseIndex == st.exerciseIndex && isWork(it) }
+        }
 
     /** The next step that needs you at a machine (for "up next" display). */
     fun nextWorkStep(): Step? = steps.drop(index + 1).firstOrNull { it.kind == StepKind.SET || it.kind == StepKind.TIMED }
@@ -148,6 +183,25 @@ class Runner(private val snapshot: (exerciseIndex: Int) -> Pair<String, Map<Stri
         s.paused -> s.copy(pausedRemaining = s.pausedRemaining!! + sec * 1000L)
         s.counting -> s.copy(endsAt = s.endsAt!! + sec * 1000L)
         else -> s
+    }
+
+    /**
+     * Makes [exerciseIndex] the next exercise (see [RunState.canChooseNext]). The rest keep their
+     * plan order. A running machine-switch timer keeps running.
+     */
+    fun chooseNext(s: RunState, workout: Workout, exerciseIndex: Int, transitionSec: Int, defaultRestSec: Int): RunState {
+        if (!s.canChooseNext) return s
+        val remaining = s.remainingOrder()
+        if (exerciseIndex !in remaining || remaining.firstOrNull() == exerciseIndex) return s
+        val order = listOf(exerciseIndex) + remaining.filter { it != exerciseIndex }
+        val head = s.steps.take(s.index)
+        val step = s.step!!
+        return if (step.kind == StepKind.TRANSITION) {
+            val moving = step.copy(exerciseIndex = exerciseIndex)
+            s.copy(steps = head + moving + Steps.build(workout, order, transitionSec, defaultRestSec))
+        } else {
+            s.copy(steps = head + Steps.build(workout, order, transitionSec, defaultRestSec), endsAt = null, pausedRemaining = null)
+        }
     }
 
     /** Skip forward without logging. */

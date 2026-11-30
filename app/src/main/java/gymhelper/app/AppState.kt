@@ -175,6 +175,13 @@ object AppState {
 
     fun primary() = act { runner.primary(it, now()) }
     fun skip() = act { runner.skip(it, now()) }
+
+    /** Do this exercise next instead of the plan's order (only between machines). */
+    fun chooseNext(exerciseIndex: Int) = mutate { r ->
+        val w = _plan.value.workout(r.workoutName) ?: return@mutate r
+        val s = _settings.value
+        runner.chooseNext(r, w, exerciseIndex, s.transitionSec, s.defaultRestSec)
+    }
     fun back() = mutate { runner.back(it, now()) }
     fun togglePause() = mutate { runner.togglePause(it, now()) }
     fun addTime(sec: Int) = mutate { runner.addTime(it, sec) }

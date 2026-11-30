@@ -144,7 +144,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    "${run.workoutName} · machine ${step.exerciseIndex + 1} of $exCount",
+                    "${run.workoutName} · machine ${run.machineNumber()} of $exCount",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -201,13 +201,34 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 }
             }
 
-            workout?.exercises?.forEachIndexed { i, e ->
+            val done = run.doneExercises()
+            val ahead = run.remainingOrder()
+            if (run.canChooseNext && ahead.size > 1) {
+                Text(
+                    "Machine taken? Open any other exercise below to do it next.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // Listed in the order you'll do them: finished ones first, then what's ahead.
+            val order = (workout?.exercises?.indices?.filter { it in done } ?: emptyList()) +
+                ahead + (workout?.exercises?.indices?.filter { it !in done && it !in ahead } ?: emptyList())
+            order.forEach { i ->
+                val e = workout?.exercises?.getOrNull(i) ?: return@forEach
                 ExerciseCard(
                     wi, i, e, locked,
                     expanded = i in expanded,
-                    onToggle = { expanded = if (i in expanded) expanded - i else expanded + i },
+                    onToggle = {
+                        val opening = i !in expanded
+                        if (opening && run.canChooseNext && i != step.exerciseIndex && i in ahead) {
+                            // Picked a different machine while between machines: make it the next one.
+                            AppState.chooseNext(i)
+                        } else {
+                            expanded = if (opening) expanded + i else expanded - i
+                        }
+                    },
                     highlight = i == step.exerciseIndex,
-                    done = i < step.exerciseIndex,
+                    done = i in done,
                 )
             }
             TextButton(onClick = { confirmEnd = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {

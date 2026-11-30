@@ -88,3 +88,39 @@ class RunnerTest {
         assertEquals(310_000L, s.endsAt)
     }
 }
+
+class ChooseNextTest {
+    private val plan = PlanMarkdown.parse(javaClass.getResource("/notion-export.md")!!.readText())
+    private val full = plan.workout("Full Body")!!
+    private val r = Runner { i -> full.exercises[i].historyKey to LastNext.snapshot(full.exercises[i]) }
+
+    @Test
+    fun pickAnotherMachineWhileMoving() {
+        var s = r.start(full, 90, 90, now = 0)
+        s = r.primary(s, 0).state                 // start crosstrainer
+        s = r.tick(s, 600_000).state               // done -> transition to leg extension
+        assertEquals(StepKind.TRANSITION, s.step!!.kind)
+        assertEquals(1, s.step!!.exerciseIndex)
+        assertTrue(s.canChooseNext)
+        val ends = s.endsAt
+
+        s = r.chooseNext(s, full, 4, 90, 90)       // chest press is free, go there
+        assertEquals(4, s.step!!.exerciseIndex)
+        assertEquals(ends, s.endsAt)               // switch timer keeps running
+        assertEquals(listOf(4, 1, 2, 3, 5, 6, 7), s.remainingOrder())
+        assertEquals(setOf(0), s.doneExercises())
+
+        s = r.tick(s, ends!!).state
+        assertEquals(StepKind.SET, s.step!!.kind)
+        assertEquals(4, s.step!!.exerciseIndex)
+        assertTrue(s.canChooseNext)                 // first set not done yet: can still change
+        s = r.chooseNext(s, full, 2, 90, 90)
+        assertEquals(2, s.step!!.exerciseIndex)
+        assertEquals(listOf(2, 4, 1, 3, 5, 6, 7), s.remainingOrder())
+
+        s = r.primary(s, ends + 1000).state       // set 1 done -> rest
+        assertEquals(false, s.canChooseNext)
+        assertEquals(s, r.chooseNext(s, full, 1, 90, 90))
+        assertEquals(2, s.machineNumber())
+    }
+}
