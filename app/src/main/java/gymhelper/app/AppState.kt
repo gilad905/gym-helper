@@ -49,6 +49,7 @@ class GymApp : Application() {
 
 /** Process-wide app state: plan, history, settings and the running workout. Saved as JSON files. */
 object AppState {
+    private const val DRAFT_BASE = "plan.before-edit.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var app: Application
@@ -81,12 +82,17 @@ object AppState {
         app = application
         dir = application.filesDir
         load("plan.json", Plan.serializer())?.let { _plan.value = it }
+        // Edits that were neither saved nor cancelled before the app was closed: keep them and
+        // reopen in editing mode, so Save / Cancel still work.
+        load(DRAFT_BASE, Plan.serializer())?.let { draftBase = it; _locked.value = false }
         load("history.json", History.serializer())?.let { _history.value = it }
         load("settings.json", Settings.serializer())?.let { _settings.value = it }
         load("run.json", RunState.serializer())?.let { _run.value = it }
 
         // While unlocked, edits are only a draft: they're written when you tap Save.
-        _plan.drop(1).debounce(300).onEach { if (_locked.value) save("plan.json", Plan.serializer(), it) }.launchIn(scope)
+        // Every change is written to disk right away, also while editing; the plan from before
+        // unlocking is kept separately so Cancel can restore it, even after a restart.
+        _plan.drop(1).debounce(300).onEach { save("plan.json", Plan.serializer(), it) }.launchIn(scope)
         _history.drop(1).onEach { save("history.json", History.serializer(), it) }.launchIn(scope)
         _settings.drop(1).onEach { save("settings.json", Settings.serializer(), it) }.launchIn(scope)
         _run.drop(1).debounce(200).onEach {
@@ -112,8 +118,10 @@ object AppState {
     // ---- lock, mute, settings ----
 
     fun unlock() {
-        draftBase = _plan.value
+        val base = _plan.value
+        draftBase = base
         _locked.value = false
+        scope.launch { save(DRAFT_BASE, Plan.serializer(), base) }
     }
 
     fun hasUnsavedEdits(): Boolean = draftBase != null && draftBase != _plan.value
@@ -123,7 +131,10 @@ object AppState {
         draftBase = null
         _locked.value = true
         val p = _plan.value
-        scope.launch { save("plan.json", Plan.serializer(), p) }
+        scope.launch {
+            save("plan.json", Plan.serializer(), p)
+            File(dir, DRAFT_BASE).delete()
+        }
     }
 
     /** Throw away everything changed since unlocking, and lock again. */
@@ -131,6 +142,11 @@ object AppState {
         draftBase?.let { _plan.value = it }
         draftBase = null
         _locked.value = true
+        val p = _plan.value
+        scope.launch {
+            save("plan.json", Plan.serializer(), p)
+            File(dir, DRAFT_BASE).delete()
+        }
     }
     fun toggleMute() { _settings.value = _settings.value.copy(muted = !_settings.value.muted) }
     fun updateSettings(f: (Settings) -> Settings) { _settings.value = f(_settings.value) }
@@ -140,7 +156,10 @@ object AppState {
     /** Replaces the plan (import). Saved right away, even while editing is unlocked. */
     fun setPlan(p: Plan) {
         _plan.value = p
-        if (draftBase != null) draftBase = p
+        if (draftBase != null) {
+            draftBase = p
+            scope.launch { save(DRAFT_BASE, Plan.serializer(), p) }
+        }
         scope.launch { save("plan.json", Plan.serializer(), p) }
     }
 
