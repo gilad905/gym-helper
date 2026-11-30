@@ -113,16 +113,18 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth().clickable { scope.launch { scroll.animateScrollTo(0) } },
             ) {
+                // Just the current exercise and the timer.
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(stageIcon(stage), null, Modifier.size(24.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(t.headline + if (run.paused) " (paused)" else "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        t.exercise?.let {
-                            Text(it.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    Text(
+                        t.exercise?.name ?: run.workoutName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (hasTimer) {
+                        Spacer(Modifier.width(12.dp))
                         Text(timeText, fontSize = 32.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                     }
                 }
