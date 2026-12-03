@@ -19,6 +19,21 @@ import android.os.VibratorManager
  */
 object Beeper {
     private val handler = Handler(Looper.getMainLooper())
+    private var current: AudioTrack? = null
+    private var currentFocus: Pair<AudioManager, AudioFocusRequest>? = null
+    private var vibrator: Vibrator? = null
+
+    /** Cut the alert short (you tapped Start / I'm ready / Set done). */
+    fun stop() {
+        handler.post {
+            handler.removeCallbacksAndMessages(null)
+            current?.let { runCatching { it.stop() }; it.release() }
+            current = null
+            currentFocus?.let { (am, f) -> am.abandonAudioFocusRequest(f) }
+            currentFocus = null
+            vibrator?.cancel()
+        }
+    }
 
     fun beep(context: Context, settings: Settings) {
         handler.post {
@@ -57,11 +72,18 @@ object Beeper {
             am.abandonAudioFocusRequest(focus)
             return
         }
+        current?.let { runCatching { it.stop() }; it.release() }
         track.write(pcm, 0, pcm.size)
         track.play()
+        current = track
+        currentFocus = am to focus
         handler.postDelayed({
-            track.release()
-            am.abandonAudioFocusRequest(focus)
+            if (current === track) {
+                track.release()
+                current = null
+                am.abandonAudioFocusRequest(focus)
+                currentFocus = null
+            }
         }, pcm.size * 1000L / RATE + 300)
     }
 
@@ -93,6 +115,7 @@ object Beeper {
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
+        vibrator = v
         v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 200, 200, 200, 200, 800, 200, 200, 200, 200, 200), -1))
     }
 }

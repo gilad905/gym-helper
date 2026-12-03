@@ -194,8 +194,8 @@ object AppState {
         ensureService()
     }
 
-    fun primary() = act { runner.primary(it, now()) }
-    fun skip() = act { runner.skip(it, now()) }
+    fun primary() { Beeper.stop(); act { runner.primary(it, now()) } }
+    fun skip() { Beeper.stop(); act { runner.skip(it, now()) } }
 
     /** Do this exercise next instead of the plan's order (only between machines). */
     fun chooseNext(exerciseIndex: Int) = mutate { r ->

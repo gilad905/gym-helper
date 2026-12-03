@@ -126,12 +126,11 @@ class WorkoutService : LifecycleService() {
         } + if (run.paused) " (paused)" else ""
         // Big line: the countdown and stage. Small line: the machine, once.
         b.setContentTitle(if (time != null) "$time · $stage" else stage)
-        b.setContentText(
-            when (step.kind) {
-                StepKind.REST -> "${t.exercise?.name ?: ""} · next: set ${step.set + 1} of ${step.totalSets}"
-                else -> t.exercise?.name ?: run.workoutName
-            },
-        )
+        // Small line: short machine name (before the dash) and the set.
+        val name = t.exercise?.name?.let { shortName(it) } ?: run.workoutName
+        // (For a set or a timed phase, the big line already says which one.)
+        val set = if (step.kind == StepKind.REST || step.kind == StepKind.TRANSITION) setLabel(run) else null
+        b.setContentText(listOfNotNull(name, set).joinToString(" · "))
         if (Build.VERSION.SDK_INT >= 36) {
             // Android 16+ Live Update: shows a chip next to the clock in the status bar.
             b.extras.putBoolean("android.requestPromotedOngoing", true) // Notification.EXTRA_REQUEST_PROMOTED_ONGOING

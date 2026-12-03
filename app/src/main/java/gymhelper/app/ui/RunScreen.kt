@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -62,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gymhelper.app.AppState
 import gymhelper.app.describe
+import gymhelper.app.setLabel
+import gymhelper.app.shortName
 import gymhelper.core.Durations
 import gymhelper.core.Plan
 import gymhelper.core.RunState
@@ -97,6 +101,8 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
     // Where the big timer card sits in the scrolling content; once it's mostly scrolled out of
     // view, a slim copy of it stays pinned at the top.
     var cardTop by remember { mutableIntStateOf(0) }
+    // Where each exercise card sits in the scrolling content, to jump to it.
+    val exerciseY = remember { mutableStateMapOf<Int, Int>() }
     var cardHeight by remember { mutableIntStateOf(Int.MAX_VALUE / 2) }
     val folded = scroll.value > cardTop + cardHeight * 0.6f
     val timeText = Durations.format(((remaining + 999) / 1000).toInt())
@@ -113,16 +119,18 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth().clickable { scope.launch { scroll.scrollTo(0) } },
             ) {
-                // Just the current exercise and the timer.
+                // Just the current exercise (short name), its set, and the timer.
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        t.exercise?.name ?: run.workoutName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            t.exercise?.name?.let { shortName(it) } ?: run.workoutName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        setLabel(run)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
                     if (hasTimer) {
                         Spacer(Modifier.width(12.dp))
                         Text(timeText, fontSize = 32.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
@@ -163,7 +171,19 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                         Spacer(Modifier.width(10.dp))
                         Text(t.headline, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                     }
-                    t.exercise?.let { Text(it.name, style = MaterialTheme.typography.titleLarge) }
+                    t.exercise?.let {
+                        // Tap the name to scroll down to its details.
+                        Text(
+                            it.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier.clickable {
+                                val i = step.exerciseIndex
+                                expanded = expanded + i
+                                scope.launch { exerciseY[i]?.let { y -> scroll.animateScrollTo(y) } }
+                            },
+                        )
+                    }
                     t.detail?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                     if (hasTimer) {
                         Text(
@@ -215,6 +235,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 val e = workout?.exercises?.getOrNull(i) ?: return@forEach
                 ExerciseCard(
                     wi, i, e, locked,
+                    modifier = Modifier.onGloballyPositioned { c -> exerciseY[i] = c.positionInParent().y.toInt() },
                     expanded = i in expanded,
                     onToggle = {
                         val opening = i !in expanded

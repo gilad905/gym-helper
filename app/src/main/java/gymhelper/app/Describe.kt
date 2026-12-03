@@ -45,3 +45,24 @@ fun describe(run: RunState, plan: Plan): StepText {
         }
     }
 }
+
+/** "Latzug (05) — Lat Pulldown" -> "Latzug (05)": the part before the dash. */
+fun shortName(name: String): String = name.split(Regex("\\s+[—–-]\\s+"), limit = 2)[0].trim()
+
+/** "Set 2 of 3" for the set you're on or about to do (during rest: the next set). */
+fun setLabel(run: RunState): String? {
+    val step = run.step ?: return null
+    return when (step.kind) {
+        StepKind.SET -> "Set ${step.set} of ${step.totalSets}"
+        StepKind.REST -> "Set ${step.set + 1} of ${step.totalSets}"
+        StepKind.TRANSITION -> run.steps.drop(run.index + 1)
+            .firstOrNull { it.kind == StepKind.SET || it.kind == StepKind.TIMED }
+            ?.let { if (it.phase != null) null else "Set 1 of ${it.totalSets}" }
+        StepKind.TIMED -> when (step.phase) {
+            "WARMUP" -> "Warmup"
+            "MAIN" -> "Main walk"
+            "COOLDOWN" -> "Cooldown"
+            else -> "Set ${step.set} of ${step.totalSets}"
+        }
+    }
+}
