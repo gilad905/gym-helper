@@ -223,13 +223,6 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
 
             val done = run.doneExercises()
             val ahead = run.remainingOrder()
-            if (run.canChooseNext && ahead.size > 1) {
-                Text(
-                    "Machine taken? Open any other exercise below to do it next.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             // Always in plan order; done ones stay in place, ticked, and are skipped when moving on.
             workout?.exercises?.indices?.forEach { i ->
                 val e = workout?.exercises?.getOrNull(i) ?: return@forEach
