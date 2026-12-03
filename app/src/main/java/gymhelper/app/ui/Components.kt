@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package gymhelper.app.ui
 
 import android.graphics.Bitmap
@@ -33,6 +35,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Scale
+import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.EventSeat
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -308,12 +323,14 @@ private fun PropRow(
 ) {
     if (locked) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            PropIconSlot(p.key)
             Text(p.key, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(0.45f))
             Column(Modifier.weight(0.55f)) { LastNextText(last, p.value) }
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            propIcon(p.key)?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
             EditField(p.key, onKey, Modifier.weight(0.4f))
             EditField(p.value, onValue, Modifier.weight(0.6f))
             IconButton(onClick = onDelete) { Icon(Icons.Filled.Close, "Remove") }
@@ -342,6 +359,29 @@ private fun PhaseBlock(name: String, phase: Phase, last: Map<String, String>?, l
                 TextButton(onClick = { onChange(phase.copy(props = phase.props + Prop("Pace", ""))) }) { Text("+ Pace") }
             }
         }
+    }
+}
+
+/** Icon for well-known properties; others get an empty slot so the rows line up. */
+fun propIcon(key: String): ImageVector? = when (key.trim().lowercase()) {
+    "sets" -> Icons.Filled.Layers
+    "reps" -> Icons.Filled.Repeat
+    "weight" -> Icons.Filled.Scale
+    "rest" -> Icons.Filled.HourglassBottom
+    "duration" -> Icons.Filled.Timer
+    "slope", "incline" -> Icons.Filled.TrendingUp
+    "pace", "speed", "rpm" -> Icons.Filled.Speed
+    "bpm", "heart rate", "pulse" -> Icons.Filled.Favorite
+    "resistance", "level" -> Icons.Filled.Tune
+    "seat", "seat height" -> Icons.Filled.EventSeat
+    "type" -> Icons.Filled.Category
+    else -> null
+}
+
+@Composable
+private fun PropIconSlot(key: String) {
+    Box(Modifier.width(30.dp)) {
+        propIcon(key)?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
     }
 }
 
