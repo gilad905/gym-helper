@@ -37,12 +37,12 @@ object Beeper {
 
     fun beep(context: Context, settings: Settings) {
         handler.post {
-            if (!settings.muted) playTones(context)
-            if (settings.vibrate) vibrate(context)
+            if (!settings.muted) playTones(context, settings.beeps)
+            if (settings.vibrate) vibrate(context, settings.beeps)
         }
     }
 
-    private fun playTones(context: Context) {
+    private fun playTones(context: Context, beeps: Int) {
         val am = context.getSystemService(AudioManager::class.java)
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -54,7 +54,7 @@ object Beeper {
         am.requestAudioFocus(focus)
         // The whole pattern is rendered into one sound clip, so the beeps are evenly spaced
         // (timed separately, the last beep of a group tended to come late).
-        val pcm = pattern
+        val pcm = pattern(beeps)
         val track = try {
             AudioTrack.Builder()
                 .setAudioAttributes(attrs)
@@ -89,10 +89,18 @@ object Beeper {
 
     private const val RATE = 44100
 
-    /** Three beeps, a pause, three more. Beep 200 ms every 400 ms; 1 s between the groups. */
-    private val pattern: ShortArray by lazy {
+    /** Beep start times (ms) for 1, 3 or 6 beeps: 200 ms beeps every 400 ms; 6 = two groups of three. */
+    private fun starts(beeps: Int): List<Int> = when (beeps) {
+        1 -> listOf(0)
+        3 -> listOf(0, 400, 800)
+        else -> listOf(0, 400, 800, 1800, 2200, 2600)
+    }
+
+    private val patterns = mutableMapOf<Int, ShortArray>()
+
+    private fun pattern(beeps: Int): ShortArray = patterns.getOrPut(beeps) {
         val beepMs = 200
-        val starts = listOf(0, 400, 800, 1800, 2200, 2600)
+        val starts = starts(beeps)
         val total = (starts.last() + beepMs + 50) * RATE / 1000
         val out = ShortArray(total)
         val beepLen = beepMs * RATE / 1000
@@ -108,7 +116,7 @@ object Beeper {
         out
     }
 
-    private fun vibrate(context: Context) {
+    private fun vibrate(context: Context, beeps: Int) {
         val v: Vibrator = if (Build.VERSION.SDK_INT >= 31) {
             context.getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
@@ -116,6 +124,12 @@ object Beeper {
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
         vibrator = v
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 200, 200, 200, 200, 800, 200, 200, 200, 200, 200), -1))
+        // Same rhythm as the beeps: off/on pairs.
+        val timings = mutableListOf<Long>()
+        var t = 0L
+        for (st in starts(beeps)) {
+            timings += st - t; timings += 200L; t = st + 200L
+        }
+        v.vibrate(VibrationEffect.createWaveform(timings.toLongArray(), -1))
     }
 }

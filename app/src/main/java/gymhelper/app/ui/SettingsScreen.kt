@@ -57,6 +57,17 @@ fun SettingsScreen(settings: Settings, onImport: () -> Unit, onExport: () -> Uni
         HorizontalDivider()
         SectionTitle(Icons.Filled.NotificationsActive, "Alerts")
         SwitchRow("Mute beeps", settings.muted) { AppState.toggleMute() }
+        Text("Alert")
+        val beepOptions = listOf(6, 3, 1)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            beepOptions.forEachIndexed { i, n ->
+                SegmentedButton(
+                    selected = settings.beeps == n,
+                    onClick = { AppState.updateSettings { it.copy(beeps = n) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, beepOptions.size),
+                ) { Text(if (n == 1) "1 beep" else "$n beeps") }
+            }
+        }
         SwitchRow("Vibrate", settings.vibrate) { v -> AppState.updateSettings { it.copy(vibrate = v) } }
         Text(
             "Beeps follow your phone's alarm volume and play through the speaker and headphones.",

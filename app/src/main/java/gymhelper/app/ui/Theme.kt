@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 private val Green = Color(0xFF1F6F5C)
 
 /** Light/dark follows the device; uses the wallpaper colors (Material You) where available. */
-val TextScales = listOf(0.88f, 1f, 1.18f)
-val TextSizeNames = listOf("Small", "Normal", "Large")
+val TextScales = listOf(0.88f, 1f, 1.18f, 1.4f)
+val TextSizeNames = listOf("Small", "Normal", "Large", "Huge")
 
 private fun TextStyle.scaled(f: Float) = copy(
     fontSize = if (fontSize.isSp) (fontSize.value * f).sp else fontSize,
@@ -39,7 +39,7 @@ private fun Typography.scaled(f: Float) = Typography(
 @Composable
 fun GymTheme(content: @Composable () -> Unit) {
     val settings by AppState.settings.collectAsStateWithLifecycle()
-    val scale = TextScales[settings.textSize.coerceIn(0, 2)]
+    val scale = TextScales[settings.textSize.coerceIn(0, TextScales.lastIndex)]
     val dark = isSystemInDarkTheme()
     val ctx = LocalContext.current
     val scheme = when {
