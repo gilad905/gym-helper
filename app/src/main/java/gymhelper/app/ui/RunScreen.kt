@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gymhelper.app.AppState
+import gymhelper.app.Beeper
 import gymhelper.app.describe
 import gymhelper.app.setLabel
 import gymhelper.app.shortName
@@ -117,7 +120,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 color = colors.container,
                 contentColor = colors.content,
                 shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth().clickable { scope.launch { scroll.scrollTo(0) } },
+                modifier = Modifier.fillMaxWidth().clickable { Beeper.stop(); scope.launch { scroll.scrollTo(0) } },
             ) {
                 // Just the current exercise (short name), its set, and the timer.
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -160,10 +163,12 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.container, contentColor = colors.content),
-                modifier = Modifier.onGloballyPositioned { c ->
-                    cardTop = c.positionInParent().y.toInt()
-                    cardHeight = c.size.height
-                },
+                modifier = Modifier
+                    .onGloballyPositioned { c ->
+                        cardTop = c.positionInParent().y.toInt()
+                        cardHeight = c.size.height
+                    }
+                    .clickable { Beeper.stop() }, // tapping the timer box silences the alert
             ) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,6 +183,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                             style = MaterialTheme.typography.titleLarge,
                             textDecoration = TextDecoration.Underline,
                             modifier = Modifier.clickable {
+                                Beeper.stop()
                                 val i = step.exerciseIndex
                                 expanded = expanded + i
                                 scope.launch { exerciseY[i]?.let { y -> scroll.animateScrollTo(y) } }
@@ -228,9 +234,12 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 val e = workout?.exercises?.getOrNull(i) ?: return@forEach
                 ExerciseCard(
                     wi, i, e, locked,
-                    modifier = Modifier.onGloballyPositioned { c -> exerciseY[i] = c.positionInParent().y.toInt() },
+                    modifier = Modifier
+                        .onGloballyPositioned { c -> exerciseY[i] = c.positionInParent().y.toInt() }
+                        .then(if (i == step.exerciseIndex) Modifier.silenceOnTouch() else Modifier),
                     expanded = i in expanded,
                     onToggle = {
+                        if (i == step.exerciseIndex) Beeper.stop()
                         val opening = i !in expanded
                         if (opening && run.canChooseNext && i != step.exerciseIndex && i in ahead) {
                             // Picked a different machine while between machines: make it the next one.
@@ -277,6 +286,16 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
             confirmButton = { TextButton(onClick = { confirmEnd = false; AppState.stop() }) { Text("End") } },
             dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep going") } },
         )
+    }
+}
+
+/** Any touch on this element silences a ringing alert, without taking the touch away from it. */
+private fun Modifier.silenceOnTouch(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.changes.any { it.pressed && !it.previousPressed }) Beeper.stop()
+        }
     }
 }
 

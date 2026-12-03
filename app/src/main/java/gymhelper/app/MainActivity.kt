@@ -22,4 +22,10 @@ class MainActivity : ComponentActivity() {
         if (AppState.run.value != null) AppState.ensureService()
         setContent { GymTheme { GymAppUi() } }
     }
+
+    // Opening the app (e.g. tapping the notification) silences a ringing alert.
+    override fun onResume() {
+        super.onResume()
+        Beeper.stop()
+    }
 }
