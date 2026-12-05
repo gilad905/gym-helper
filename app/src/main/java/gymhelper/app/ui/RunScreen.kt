@@ -146,7 +146,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LinearProgressIndicator(
-                progress = { (run.index.toFloat() / run.steps.size).coerceIn(0f, 1f) },
+                progress = { workoutProgress(run, now) },
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,6 +287,20 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
             dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep going") } },
         )
     }
+}
+
+/**
+ * How far through the workout you are. All-timed workouts (cardio) advance smoothly with elapsed
+ * time over the total duration; workouts with sets go step by step.
+ */
+private fun workoutProgress(run: RunState, now: Long): Float {
+    if (run.steps.isEmpty()) return 0f
+    if (run.steps.any { it.kind == StepKind.SET }) return (run.index.toFloat() / run.steps.size).coerceIn(0f, 1f)
+    val total = run.steps.sumOf { it.durationSec.toLong() } * 1000L
+    if (total <= 0) return 0f
+    val before = run.steps.take(run.index).sumOf { it.durationSec.toLong() } * 1000L
+    val cur = run.step?.let { it.durationSec * 1000L - run.remainingMs(now) } ?: 0L
+    return ((before + cur).toFloat() / total).coerceIn(0f, 1f)
 }
 
 /** Any touch on this element silences a ringing alert, without taking the touch away from it. */

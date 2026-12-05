@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +22,12 @@ class MainActivity : ComponentActivity() {
         }
         if (AppState.run.value != null) AppState.ensureService()
         setContent { GymTheme { GymAppUi() } }
+    }
+
+    // Any touch anywhere in the app silences a ringing alert (the touch still works as usual).
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) Beeper.stop()
+        return super.dispatchTouchEvent(ev)
     }
 
     // Opening the app (e.g. tapping the notification) silences a ringing alert.

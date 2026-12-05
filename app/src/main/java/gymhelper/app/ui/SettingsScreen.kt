@@ -70,7 +70,7 @@ fun SettingsScreen(settings: Settings, onImport: () -> Unit, onExport: () -> Uni
         }
         SwitchRow("Vibrate", settings.vibrate) { v -> AppState.updateSettings { it.copy(vibrate = v) } }
         Text(
-            "Beeps follow your phone's alarm volume and play through the speaker and headphones.",
+            "Beeps play on the speaker at alarm volume. With headphones connected they play only in the headphones, at media volume. Tap anywhere to stop them.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

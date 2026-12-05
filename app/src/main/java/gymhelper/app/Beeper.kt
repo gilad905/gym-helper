@@ -2,6 +2,7 @@ package gymhelper.app
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.AudioFormat
@@ -14,8 +15,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 
 /**
- * Two groups of three short beeps on the alarm stream (speaker and headphones together, follows the alarm
- * volume), briefly ducking any music, plus a vibration.
+ * Beeps on the alarm stream (speaker, follows the alarm volume), or only in the headphones when
+ * they're connected (media volume), briefly ducking any music, plus a vibration.
  */
 object Beeper {
     private val handler = Handler(Looper.getMainLooper())
@@ -44,8 +45,11 @@ object Beeper {
 
     private fun playTones(context: Context, beeps: Int) {
         val am = context.getSystemService(AudioManager::class.java)
+        // With headphones connected, play only there (media stream, routed to the headphones).
+        // Otherwise use the alarm stream, which rings on the speaker even at low media volume.
+        val phones = headphones(am)
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(if (phones != null) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -73,6 +77,7 @@ object Beeper {
             return
         }
         current?.let { runCatching { it.stop() }; it.release() }
+        phones?.let { track.setPreferredDevice(it) }
         track.write(pcm, 0, pcm.size)
         track.play()
         current = track
@@ -115,6 +120,18 @@ object Beeper {
         }
         out
     }
+
+    private val headphoneTypes = buildSet {
+        add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+        add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+        add(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        add(AudioDeviceInfo.TYPE_USB_HEADSET)
+        if (Build.VERSION.SDK_INT >= 31) add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+    }
+
+    /** A connected headphone output, if any. */
+    private fun headphones(am: AudioManager): AudioDeviceInfo? =
+        am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in headphoneTypes }
 
     private fun vibrate(context: Context, beeps: Int) {
         val v: Vibrator = if (Build.VERSION.SDK_INT >= 31) {
