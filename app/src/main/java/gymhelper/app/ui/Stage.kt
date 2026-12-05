@@ -31,10 +31,14 @@ fun stageOf(step: Step): Stage = when (step.kind) {
     StepKind.SET -> Stage.SET
     StepKind.REST -> Stage.REST
     StepKind.TRANSITION -> Stage.MOVING
-    StepKind.TIMED -> when (step.phase) {
-        "WARMUP" -> Stage.WARMUP
-        "COOLDOWN" -> Stage.COOLDOWN
-        else -> Stage.WORK
+    StepKind.TIMED -> {
+        // Section names decide the color: "Warm…" orange, "Cool…" teal, anything else green.
+        val n = step.phase?.lowercase() ?: ""
+        when {
+            "warm" in n -> Stage.WARMUP
+            "cool" in n -> Stage.COOLDOWN
+            else -> Stage.WORK
+        }
     }
 }
 
@@ -91,15 +95,13 @@ val GoGreen = Color(0xFF2E7D32)
 fun goButtonColors(): ButtonColors = ButtonDefaults.buttonColors(containerColor = GoGreen, contentColor = Color.White)
 
 /** A short summary for a collapsed card, e.g. "3 × 15 · 15 kg" or "3 + 25 + 3 min". */
-fun summary(e: Exercise): String = when (e.type) {
+fun summary(e: Exercise): String = if (e.sections.isNotEmpty()) {
+    e.sections.joinToString(" · ") { "${it.name} ${it.prop("Duration") ?: ""}".trim() }
+} else when (e.type) {
     ExerciseType.STRENGTH -> listOfNotNull(
         "${e.sets} × ${e.prop("Reps") ?: "?"}",
         e.prop("Weight"),
     ).joinToString(" · ")
     ExerciseType.CARDIO -> listOfNotNull(e.prop("Duration"), if (e.sets > 1) "${e.sets} sets" else null).joinToString(" · ")
-    ExerciseType.TREADMILL -> {
-        val w = e.effectiveWarmup?.duration
-        val c = e.effectiveCooldown?.duration
-        listOfNotNull(w?.let { "warmup $it" }, e.prop("Duration"), c?.let { "cooldown $it" }).joinToString(" · ")
-    }
+    ExerciseType.TREADMILL -> e.prop("Duration") ?: ""
 }

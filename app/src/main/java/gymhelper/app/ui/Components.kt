@@ -35,6 +35,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.OutlinedButton
+import gymhelper.core.Section
+import gymhelper.core.moved
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Scale
@@ -87,7 +91,6 @@ import gymhelper.core.Exercise
 import gymhelper.core.ExerciseType
 import gymhelper.core.Keys
 import gymhelper.core.LastNext
-import gymhelper.core.Phase
 import gymhelper.core.Prop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -263,18 +266,23 @@ fun ExerciseCard(
             }
             if (exercise.image != null) PlanImage(exercise.image, Modifier.fillMaxWidth().height(170.dp))
 
-            exercise.props.forEachIndexed { i, p ->
-                if (exercise.isTextProp(p.key)) return@forEachIndexed
-                PropRow(p, last?.get(p.key), locked,
+            // Value properties; in edit mode drag the ≡ handle to reorder them.
+            val valueIdx = exercise.props.indices.filter { !exercise.isTextProp(exercise.props[it].key) }
+            ReorderableColumn(
+                items = valueIdx,
+                enabled = !locked,
+                onMove = { from, to -> update { e -> e.copy(props = e.props.moved(valueIdx[from], valueIdx[to])) } },
+            ) { _, i, handle ->
+                val p = exercise.props[i]
+                PropRow(p, last?.get(p.key), locked, handle,
                     onKey = { k -> update { e -> e.copy(props = e.props.replace(i, p.copy(key = k))) } },
                     onValue = { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
                     onDelete = { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } },
                 )
             }
 
-            if (exercise.type == ExerciseType.TREADMILL) {
-                PhaseBlock(Keys.WARMUP, exercise.effectiveWarmup!!, last, locked) { ph -> update { it.copy(warmup = ph) } }
-                PhaseBlock(Keys.COOLDOWN, exercise.effectiveCooldown!!, last, locked) { ph -> update { it.copy(cooldown = ph) } }
+            if (exercise.sections.isNotEmpty() || (!locked && exercise.type != ExerciseType.STRENGTH)) {
+                SectionsBlock(exercise, last, locked) { f -> update(f) }
             }
 
             exercise.props.forEachIndexed { i, p ->
@@ -317,9 +325,10 @@ private fun PropRow(
     p: Prop,
     last: String?,
     locked: Boolean,
+    handle: Modifier?,
     onKey: (String) -> Unit,
     onValue: (String) -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     if (locked) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,36 +338,94 @@ private fun PropRow(
             Column(Modifier.weight(0.55f)) { LastNextText(last, p.value) }
         }
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            propIcon(p.key)?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
-            EditField(p.key, onKey, Modifier.weight(0.4f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            handle?.let { DragHandle(it) }
+            if (onDelete == null) {
+                // Required (e.g. a section's Duration): the name can't change.
+                Text(p.key, Modifier.weight(0.4f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                EditField(p.key, onKey, Modifier.weight(0.4f))
+            }
             EditField(p.value, onValue, Modifier.weight(0.6f))
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Close, "Remove") }
+            if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Filled.Close, "Remove") }
+            else Spacer(Modifier.width(48.dp))
         }
     }
 }
 
 @Composable
-private fun PhaseBlock(name: String, phase: Phase, last: Map<String, String>?, locked: Boolean, onChange: (Phase) -> Unit) {
-    HorizontalDivider()
-    Text(name, style = MaterialTheme.typography.titleSmall)
-    PropRow(Prop("Duration", phase.duration), last?.get(name), locked, onKey = {}, onValue = { onChange(phase.copy(duration = it)) }, onDelete = {})
-    phase.props.forEachIndexed { i, p ->
-        PropRow(p, last?.get("$name ${p.key}"), locked,
-            onKey = { k -> onChange(phase.copy(props = phase.props.replace(i, p.copy(key = k)))) },
-            onValue = { v -> onChange(phase.copy(props = phase.props.replace(i, p.copy(value = v)))) },
-            onDelete = { onChange(phase.copy(props = phase.props.filterIndexed { j, _ -> j != i })) },
-        )
-    }
-    if (!locked) {
-        Row {
-            if (phase.props.none { it.key.equals("Slope", true) }) {
-                TextButton(onClick = { onChange(phase.copy(props = phase.props + Prop("Slope", ""))) }) { Text("+ Slope") }
+private fun DragHandle(handle: Modifier) {
+    Icon(
+        Icons.Filled.DragHandle, "Drag to reorder",
+        modifier = handle.size(28.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * Cardio sections (Warmup, Main walk, Cooldown, ...), run back to back. In edit mode: rename,
+ * drag to reorder, add and delete sections and their properties. Duration is required.
+ */
+@Composable
+private fun SectionsBlock(
+    exercise: Exercise,
+    last: Map<String, String>?,
+    locked: Boolean,
+    update: ((Exercise) -> Exercise) -> Unit,
+) {
+    fun setSections(f: (List<Section>) -> List<Section>) = update { e -> e.copy(sections = f(e.sections)) }
+    fun setSection(k: Int, f: (Section) -> Section) = setSections { l -> l.mapIndexed { j, x -> if (j == k) f(x) else x } }
+
+    ReorderableColumn(
+        items = exercise.sections,
+        enabled = !locked,
+        onMove = { from, to -> setSections { it.moved(from, to) } },
+    ) { k, sec, handle ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            HorizontalDivider()
+            if (locked) {
+                Text(sec.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    handle?.let { DragHandle(it) }
+                    EditField(sec.name, { v -> setSection(k) { it.copy(name = v) } }, Modifier.weight(1f), label = "Section")
+                    IconButton(onClick = { setSections { l -> l.filterIndexed { j, _ -> j != k } } }) {
+                        Icon(Icons.Filled.Delete, "Delete section")
+                    }
+                }
             }
-            if (phase.props.none { it.key.equals("Pace", true) }) {
-                TextButton(onClick = { onChange(phase.copy(props = phase.props + Prop("Pace", ""))) }) { Text("+ Pace") }
+            ReorderableColumn(
+                items = sec.props,
+                enabled = !locked,
+                onMove = { from, to -> setSection(k) { it.copy(props = it.props.moved(from, to)) } },
+            ) { i, p, h ->
+                val required = p.key.equals(Keys.DURATION, true)
+                PropRow(p, last?.get(LastNext.sectionKey(sec.name, p.key)), locked, h,
+                    onKey = { v -> if (!required) setSection(k) { it.copy(props = it.props.replace(i, p.copy(key = v))) } },
+                    onValue = { v -> setSection(k) { it.copy(props = it.props.replace(i, p.copy(value = v))) } },
+                    onDelete = if (required) null else ({ setSection(k) { it.copy(props = it.props.filterIndexed { j, _ -> j != i }) } }),
+                )
+            }
+            if (!locked) {
+                TextButton(onClick = { setSection(k) { it.copy(props = it.props + Prop("New", "")) } }) {
+                    Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Property")
+                }
             }
         }
+    }
+    if (!locked) {
+        OutlinedButton(onClick = {
+            update { e ->
+                if (e.sections.isEmpty()) {
+                    // First section: the exercise's own duration and settings become "Main".
+                    val keep = { p: Prop -> e.isTextProp(p.key) || p.key.equals(Keys.TYPE, true) || p.key.equals(Keys.SETS, true) || p.key.equals(Keys.REST, true) }
+                    val main = Section("Main", e.props.filterNot(keep)).withDuration()
+                    e.copy(props = e.props.filter(keep), sections = listOf(main, Section("New section")))
+                } else {
+                    e.copy(sections = e.sections + Section("New section"))
+                }
+            }
+        }) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Add section") }
     }
 }
 

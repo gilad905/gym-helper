@@ -13,8 +13,6 @@ enum class StepKind {
     TRANSITION,
 }
 
-enum class Phase3 { WARMUP, MAIN, COOLDOWN }
-
 @Serializable
 data class Step(
     val kind: StepKind,
@@ -23,10 +21,12 @@ data class Step(
     val set: Int,
     val totalSets: Int,
     val durationSec: Int = 0,
-    /** Treadmill phase for TIMED steps, null otherwise. */
+    /** Section name for TIMED steps of a sectioned exercise (old saves: WARMUP/MAIN/COOLDOWN). */
     val phase: String? = null,
-    /** Starts its countdown by itself when reached (rest, transition, treadmill main/cooldown). */
+    /** Starts its countdown by itself when reached (rest, transition, every section after the first). */
     val autoStart: Boolean = false,
+    /** Index of the section, for sectioned cardio. */
+    val section: Int? = null,
 )
 
 object Steps {
@@ -37,34 +37,23 @@ object Steps {
     fun build(workout: Workout, order: List<Int>, transitionSec: Int, defaultRestSec: Int): List<Step> {
         val out = mutableListOf<Step>()
         order.forEachIndexed { k, i ->
-            val e = workout.exercises[i]
+            val e = workout.exercises[i].normalized()
             val last = k == order.lastIndex
-            when (e.type) {
-                ExerciseType.TREADMILL -> {
-                    val w = e.effectiveWarmup
-                    val c = e.effectiveCooldown
-                    val main = e.durationSec ?: 0
-                    var first = true
-                    if (w != null && w.durationSec > 0) {
-                        out += Step(StepKind.TIMED, i, 1, 1, w.durationSec, Phase3.WARMUP.name, autoStart = false)
-                        first = false
-                    }
-                    if (main > 0) {
-                        out += Step(StepKind.TIMED, i, 1, 1, main, Phase3.MAIN.name, autoStart = !first)
-                        first = false
-                    }
-                    if (c != null && c.durationSec > 0) {
-                        out += Step(StepKind.TIMED, i, 1, 1, c.durationSec, Phase3.COOLDOWN.name, autoStart = !first)
+            when {
+                e.sections.isNotEmpty() -> {
+                    // Sections run back to back: Start the first, the rest follow on their own.
+                    e.sections.forEachIndexed { k, sec ->
+                        out += Step(StepKind.TIMED, i, 1, 1, sec.durationSec, phase = sec.name, autoStart = k > 0, section = k)
                     }
                 }
-                ExerciseType.CARDIO -> {
+                e.type != ExerciseType.STRENGTH -> {
                     val sets = e.sets.coerceAtLeast(1)
                     for (s in 1..sets) {
                         out += Step(StepKind.TIMED, i, s, sets, e.durationSec ?: 0)
                         if (s < sets) out += Step(StepKind.REST, i, s, sets, e.restSec ?: defaultRestSec, autoStart = true)
                     }
                 }
-                ExerciseType.STRENGTH -> {
+                else -> {
                     val sets = e.sets.coerceAtLeast(1)
                     for (s in 1..sets) {
                         out += Step(StepKind.SET, i, s, sets)
@@ -130,7 +119,7 @@ data class RunState(
             val st = step ?: return false
             if (st.kind == StepKind.TRANSITION) return true
             if (!isWork(st) || counting || paused) return false
-            if (st.set != 1 || (st.phase != null && st.phase != "WARMUP")) return false
+            if (st.set != 1 || (st.section ?: 0) != 0 || (st.phase != null && st.section == null && st.phase != "WARMUP")) return false
             // Nothing of this exercise done yet.
             return steps.take(index).none { it.exerciseIndex == st.exerciseIndex && isWork(it) }
         }

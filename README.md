@@ -42,20 +42,24 @@ Updates install over the previous version and keep your data.
 ## Workout: Cardio
 
 ### Treadmill
+#### Warmup
+- Duration: 3 min
+- Slope: 2
+- Pace: 4
+#### Main walk
 - Duration: 25 min
 - Slope: 4
 - Pace: 5
-- Warmup: 3 min
-    - Slope: 2
-    - Pace: 4
-- Cooldown: 3 min
-    - Pace: 3.5
+#### Cooldown
+- Duration: 3 min
+- Pace: 3.5
 ```
 
 `Sets`, `Reps`, `Weight`, `Rest`, `Duration`, `Type` (`strength` / `cardio` / `treadmill`),
-`Warmup`, `Cooldown`, `Instructions` and `Notes` have meaning; any other key (Seat, Knee, Rpm…)
-is a machine setting shown on the card. An exercise with a `Duration` is timed cardio; one named
-Treadmill gets warmup/cooldown (3 min each by default).
+`Instructions` and `Notes` have meaning; any other key (Seat, Knee, Rpm…) is a machine setting
+shown on the card. An exercise with a `Duration` is timed cardio. Cardio can be split into
+`####` sections that run back to back, each with its own `Duration` (3 min if missing); a
+treadmill without sections gets Warmup 3 min, Main walk and Cooldown 3 min.
 
 ## Code
 

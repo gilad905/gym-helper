@@ -31,7 +31,7 @@ class RunnerTest {
     fun treadmillHasWarmupMainCooldown() {
         val cardio = plan.workout("Cardio")!!
         val steps = Steps.build(cardio, 90, 90)
-        assertEquals(listOf("WARMUP", "MAIN", "COOLDOWN"), steps.map { it.phase })
+        assertEquals(listOf("Warmup", "Main walk", "Cooldown"), steps.map { it.phase })
         assertEquals(listOf(180, 1500, 180), steps.map { it.durationSec })
         assertEquals(listOf(false, true, true), steps.map { it.autoStart })
 
@@ -42,7 +42,7 @@ class RunnerTest {
         assertEquals(180_000L, s.endsAt)
         val res = r.tick(s, 180_000)
         assertEquals(listOf(RunEvent.BEEP), res.events)
-        assertEquals("MAIN", res.state.step!!.phase)
+        assertEquals("Main walk", res.state.step!!.phase)
         assertEquals(180_000L + 1_500_000L, res.state.endsAt) // main starts on its own
         val end = r.tick(r.tick(res.state, 1_680_000).state, 1_860_000)
         assertTrue(end.state.done)

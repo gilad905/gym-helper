@@ -95,7 +95,7 @@ fun HistoryScreen(locked: Boolean, modifier: Modifier = Modifier) {
                             HorizontalDivider()
                             Text(sets.first().values[LastNext.NAME_KEY] ?: sets.first().exerciseKey, style = MaterialTheme.typography.titleSmall)
                             for (l in sets) {
-                                val label = l.phase?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Set ${l.set}"
+                                val label = l.phase?.let { LastNext.phaseLabel(it) } ?: "Set ${l.set}"
                                 val vals = l.values.filterKeys { it != LastNext.NAME_KEY && it != Keys.TYPE && it != Keys.REST && it != Keys.SETS }
                                     .entries.joinToString(" · ") { "${it.key} ${it.value}" }
                                 Text("$label: $vals", style = MaterialTheme.typography.bodyMedium)

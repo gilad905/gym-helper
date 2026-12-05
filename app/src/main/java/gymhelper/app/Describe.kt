@@ -1,6 +1,7 @@
 package gymhelper.app
 
 import gymhelper.core.Exercise
+import gymhelper.core.LastNext
 import gymhelper.core.Plan
 import gymhelper.core.RunState
 import gymhelper.core.StepKind
@@ -34,12 +35,8 @@ fun describe(run: RunState, plan: Plan): StepText {
             "Moving to", ex, null, "I'm ready", "Moving to ${ex?.name ?: "next machine"}",
         )
         StepKind.TIMED -> {
-            val label = when (step.phase) {
-                "WARMUP" -> "Warmup"
-                "MAIN" -> "Main walk"
-                "COOLDOWN" -> "Cooldown"
-                else -> if (step.totalSets > 1) "Set ${step.set} of ${step.totalSets}" else "Cardio"
-            }
+            val label = step.phase?.let { LastNext.phaseLabel(it) }
+                ?: if (step.totalSets > 1) "Set ${step.set} of ${step.totalSets}" else "Cardio"
             val started = run.counting || run.paused
             StepText(label, ex, null, if (started) "Finish early" else "Start", label)
         }
@@ -58,11 +55,6 @@ fun setLabel(run: RunState): String? {
         StepKind.TRANSITION -> run.steps.drop(run.index + 1)
             .firstOrNull { it.kind == StepKind.SET || it.kind == StepKind.TIMED }
             ?.let { if (it.phase != null) null else "Set 1 of ${it.totalSets}" }
-        StepKind.TIMED -> when (step.phase) {
-            "WARMUP" -> "Warmup"
-            "MAIN" -> "Main walk"
-            "COOLDOWN" -> "Cooldown"
-            else -> "Set ${step.set} of ${step.totalSets}"
-        }
+        StepKind.TIMED -> step.phase?.let { LastNext.phaseLabel(it) } ?: "Set ${step.set} of ${step.totalSets}"
     }
 }

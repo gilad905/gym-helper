@@ -49,12 +49,14 @@ class PlanMarkdownTest {
         val tread = plan.workout("Cardio")!!.exercises.single()
         assertEquals("Treadmill", tread.name)
         assertEquals(ExerciseType.TREADMILL, tread.type)
-        assertEquals(1500, tread.durationSec)
-        assertEquals("4", tread.prop("Slope"))
-        assertEquals("5", tread.prop("Pace"))
-        assertEquals("130", tread.prop("Bpm"))
-        assertEquals(180, tread.effectiveWarmup!!.durationSec)
-        assertEquals(180, tread.effectiveCooldown!!.durationSec)
+        // The treadmill gets sections: Warmup 3 min, Main walk (its settings), Cooldown 3 min.
+        assertEquals(listOf("Warmup", "Main walk", "Cooldown"), tread.sections.map { it.name })
+        assertEquals(listOf(180, 1500, 180), tread.sections.map { it.durationSec })
+        val main = tread.sections[1]
+        assertEquals("4", main.prop("Slope"))
+        assertEquals("5", main.prop("Pace"))
+        assertEquals("130", main.prop("Bpm"))
+        assertNull(tread.prop("Slope"))
     }
 
     @Test
@@ -66,7 +68,7 @@ class PlanMarkdownTest {
     }
 
     @Test
-    fun parsesTreadmillPhases() {
+    fun parsesLegacyTreadmillPhases() {
         val md = """
             # Gym
             ## Workout: Cardio
@@ -81,11 +83,38 @@ class PlanMarkdownTest {
             - Bpm: 130
         """.trimIndent()
         val t = PlanMarkdown.parse(md).workouts.single().exercises.single()
-        assertEquals(listOf("Duration", "Slope", "Bpm"), t.props.map { it.key })
-        assertEquals(listOf(Prop("Slope", "2"), Prop("Pace", "4")), t.warmup!!.props)
-        assertEquals(120, t.cooldown!!.durationSec)
-        assertEquals(listOf(Prop("Pace", "3.5")), t.cooldown!!.props)
+        assertEquals(listOf("Warmup", "Main walk", "Cooldown"), t.sections.map { it.name })
+        assertEquals(listOf(Prop("Duration", "3 min"), Prop("Slope", "2"), Prop("Pace", "4")), t.sections[0].props)
+        assertEquals(listOf(Prop("Duration", "25 min"), Prop("Slope", "4"), Prop("Bpm", "130")), t.sections[1].props)
+        assertEquals(120, t.sections[2].durationSec)
         assertEquals(t, PlanMarkdown.parse(PlanMarkdown.write(PlanMarkdown.parse(md))).workouts.single().exercises.single())
+    }
+
+    @Test
+    fun parsesSections() {
+        val md = """
+            # Gym
+            ## Workout: Cardio
+            ### Bike
+            - Type: cardio
+            - Notes: easy
+            #### Warm up spin
+            - Resistance: 2
+            #### Intervals
+            - Duration: 8 min
+            - Resistance: 6
+        """.trimIndent()
+        val b = PlanMarkdown.parse(md).workouts.single().exercises.single()
+        assertEquals(ExerciseType.CARDIO, b.type)
+        assertEquals(listOf(Prop("Type", "cardio"), Prop("Notes", "easy")), b.props)
+        assertEquals(listOf("Warm up spin", "Intervals"), b.sections.map { it.name })
+        assertEquals(180, b.sections[0].durationSec) // Duration is required, 3 min by default
+        assertEquals(480, b.sections[1].durationSec)
+        val again = PlanMarkdown.parse(PlanMarkdown.write(PlanMarkdown.parse(md)))
+        assertEquals(b, again.workouts.single().exercises.single())
+        val steps = Steps.build(again.workouts.single(), 90, 90)
+        assertEquals(listOf("Warm up spin", "Intervals"), steps.map { it.phase })
+        assertEquals(listOf(false, true), steps.map { it.autoStart })
     }
 
     @Test

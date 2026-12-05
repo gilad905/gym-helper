@@ -32,7 +32,7 @@ enum class ExerciseType { STRENGTH, CARDIO, TREADMILL }
 @Serializable
 data class Prop(val key: String, val value: String)
 
-/** A treadmill warmup or cooldown phase. */
+/** Old (v1) treadmill warmup/cooldown; only read from old saves and converted to [Section]s. */
 @Serializable
 data class Phase(
     val duration: String,
@@ -47,8 +47,12 @@ data class Exercise(
     val name: String,
     val image: String? = null,
     val props: List<Prop> = emptyList(),
+    /** Legacy, see [Phase]. */
     val warmup: Phase? = null,
+    /** Legacy, see [Phase]. */
     val cooldown: Phase? = null,
+    /** Cardio sections run back to back (e.g. Warmup, Main walk, Cooldown). Each has a Duration. */
+    val sections: List<Section> = emptyList(),
 ) {
     fun prop(key: String): String? = props.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 
@@ -61,7 +65,7 @@ data class Exercise(
             }
             val n = name.lowercase()
             if ("treadmill" in n || "laufband" in n) return ExerciseType.TREADMILL
-            return if (prop(Keys.DURATION) != null) ExerciseType.CARDIO else ExerciseType.STRENGTH
+            return if (prop(Keys.DURATION) != null || sections.isNotEmpty()) ExerciseType.CARDIO else ExerciseType.STRENGTH
         }
 
     val sets: Int get() = prop(Keys.SETS)?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() } ?: 1
@@ -71,14 +75,64 @@ data class Exercise(
     /** Machine number in parentheses, e.g. "14" from "Beinstreckung (14) — Leg Extension". */
     val machine: String? get() = Regex("\\((\\d+)\\)").find(name)?.groupValues?.get(1)
 
-    val effectiveWarmup: Phase? get() = warmup ?: if (type == ExerciseType.TREADMILL) Phase("3 min") else null
-    val effectiveCooldown: Phase? get() = cooldown ?: if (type == ExerciseType.TREADMILL) Phase("3 min") else null
+    /**
+     * Converts old-style data to sections: legacy warmup/cooldown phases, and a treadmill without
+     * sections (it gets Warmup 3 min, Main walk with its settings, Cooldown 3 min).
+     */
+    fun normalized(): Exercise {
+        if (sections.isNotEmpty()) return if (warmup != null || cooldown != null) copy(warmup = null, cooldown = null) else this
+        val isTreadmill = type == ExerciseType.TREADMILL
+        if (!isTreadmill && warmup == null && cooldown == null) return this
+        // Settings that belong to the main part move into it; Type/Instructions/Notes stay.
+        val stays = { p: Prop -> isTextProp(p.key) || p.key.equals(Keys.TYPE, true) || p.key.equals(Keys.SETS, true) || p.key.equals(Keys.REST, true) }
+        val mainProps = props.filterNot(stays)
+        val main = Section(
+            if (isTreadmill) "Main walk" else "Main",
+            listOf(Prop(Keys.DURATION, prop(Keys.DURATION) ?: "3 min")) + mainProps.filterNot { it.key.equals(Keys.DURATION, true) },
+        )
+        val w = warmup ?: if (isTreadmill) Phase("3 min") else null
+        val c = cooldown ?: if (isTreadmill) Phase("3 min") else null
+        val secs = listOfNotNull(
+            w?.let { Section("Warmup", listOf(Prop(Keys.DURATION, it.duration)) + it.props) },
+            main,
+            c?.let { Section("Cooldown", listOf(Prop(Keys.DURATION, it.duration)) + it.props) },
+        )
+        val keepType = if (isTreadmill && prop(Keys.TYPE) == null && !name.lowercase().let { "treadmill" in it || "laufband" in it }) {
+            listOf(Prop(Keys.TYPE, "treadmill"))
+        } else emptyList()
+        return copy(props = keepType + props.filter(stays), warmup = null, cooldown = null, sections = secs)
+    }
 
     /** Props shown as text blocks rather than values. */
     fun isTextProp(key: String) = key.equals(Keys.INSTRUCTIONS, true) || key.equals(Keys.NOTES, true)
 
     /** Stable key for matching history entries to this exercise. */
     val historyKey: String get() = name.trim().lowercase()
+}
+
+/** A named part of a cardio exercise. Always has a Duration prop (3 min by default). */
+@Serializable
+data class Section(
+    val name: String,
+    val props: List<Prop> = listOf(Prop(Keys.DURATION, "3 min")),
+) {
+    fun prop(key: String): String? = props.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+    val durationSec: Int get() = prop(Keys.DURATION)?.let { Durations.parse(it) } ?: 180
+
+    /** Ensures a Duration prop exists (first), defaulting to 3 min. */
+    fun withDuration(): Section =
+        if (props.any { it.key.equals(Keys.DURATION, true) }) this else copy(props = listOf(Prop(Keys.DURATION, "3 min")) + props)
+}
+
+fun Plan.normalized(): Plan = copy(workouts = workouts.map { w -> w.copy(exercises = w.exercises.map { it.normalized() }) })
+
+/** Moves the item at [from] to [to] (both indexes into this list). */
+fun <T> List<T>.moved(from: Int, to: Int): List<T> {
+    if (from !in indices || to !in indices || from == to) return this
+    val m = toMutableList()
+    val x = m.removeAt(from)
+    m.add(to, x)
+    return m
 }
 
 object Keys {

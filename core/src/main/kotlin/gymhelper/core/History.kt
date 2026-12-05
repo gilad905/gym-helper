@@ -55,8 +55,7 @@ object LastNext {
     fun snapshot(e: Exercise): Map<String, String> = buildMap {
         put(NAME_KEY, e.name)
         for (p in e.props) if (!e.isTextProp(p.key)) put(p.key, p.value)
-        e.warmup?.let { w -> put("Warmup", w.duration); w.props.forEach { put("Warmup ${it.key}", it.value) } }
-        e.cooldown?.let { c -> put("Cooldown", c.duration); c.props.forEach { put("Cooldown ${it.key}", it.value) } }
+        for (sec in e.sections) for (p in sec.props) put(sectionKey(sec.name, p.key), p.value)
     }
 
     /** "12 → 15" when last differs from next, otherwise just next. */
@@ -64,6 +63,17 @@ object LastNext {
         if (last == null || last.trim() == next.trim()) next else "$last → $next"
 
     const val NAME_KEY = "_name"
+
+    /** History key for a section property, e.g. "Warmup · Slope". */
+    fun sectionKey(section: String, key: String) = "$section · $key"
+
+    /** "WARMUP" (old saves) -> "Warmup"; section names unchanged. */
+    fun phaseLabel(phase: String): String = when (phase) {
+        "WARMUP" -> "Warmup"
+        "MAIN" -> "Main walk"
+        "COOLDOWN" -> "Cooldown"
+        else -> phase
+    }
 }
 
 object HistoryMarkdown {
@@ -79,7 +89,7 @@ object HistoryMarkdown {
                 val name = sets.first().values[LastNext.NAME_KEY] ?: sets.first().exerciseKey
                 append("### ").append(name).append('\n')
                 for (l in sets) {
-                    val label = l.phase?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Set ${l.set}"
+                    val label = l.phase?.let { LastNext.phaseLabel(it) } ?: "Set ${l.set}"
                     val vals = l.values.filterKeys { it != LastNext.NAME_KEY && it != Keys.SETS && it != Keys.REST && it != Keys.TYPE }
                         .entries.joinToString(", ") { "${it.key} ${it.value}" }
                     append("- ").append(label)

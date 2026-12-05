@@ -30,11 +30,19 @@ object PlanMarkdown {
         val props = mutableListOf<Prop>()
         var warmup: Phase? = null
         var cooldown: Phase? = null
+        val sections = mutableListOf<Section>()
+        /** True while bullets belong to the last of [sections] (after a "#### Name" heading). */
+        var inSection = false
         /** Phase currently receiving nested bullets, and the indent of its own bullet. */
         var phaseKey: String? = null
         var phaseIndent = -1
 
         fun addProp(p: Prop) {
+            if (inSection) {
+                val last = sections.removeAt(sections.lastIndex)
+                sections += last.copy(props = last.props + p)
+                return
+            }
             when (phaseKey) {
                 Keys.WARMUP -> warmup = warmup!!.copy(props = warmup!!.props + p)
                 Keys.COOLDOWN -> cooldown = cooldown!!.copy(props = cooldown!!.props + p)
@@ -47,7 +55,7 @@ object PlanMarkdown {
             }
         }
 
-        fun build() = Exercise(name, image, props.toList(), warmup, cooldown)
+        fun build() = Exercise(name, image, props.toList(), warmup, cooldown, sections.map { it.withDuration() }).normalized()
     }
 
     fun parse(markdown: String): Plan {
@@ -88,6 +96,12 @@ object PlanMarkdown {
                         currentWorkout = name.trim()
                         workouts.getOrPut(currentWorkout!!) { mutableListOf() }
                     }
+                    level >= 4 && ex != null -> {
+                        // "#### Warmup": a cardio section of the current exercise.
+                        ex!!.phaseKey = null
+                        ex!!.sections += Section(text, emptyList())
+                        ex!!.inSection = true
+                    }
                     else -> { finishExercise(); ex = ExBuilder(cleanName(text)) }
                 }
                 continue
@@ -125,7 +139,7 @@ object PlanMarkdown {
                 val b = ex ?: continue
                 if (b.phaseKey != null && indent <= b.phaseIndent) b.phaseKey = null
                 val prop = parseProp(stripMd(body), b) ?: continue
-                val isPhase = b.phaseKey == null &&
+                val isPhase = b.phaseKey == null && !b.inSection &&
                     (prop.key == Keys.WARMUP || prop.key == Keys.COOLDOWN)
                 if (isPhase) {
                     val phase = Phase(prop.value.ifBlank { "3 min" })
@@ -200,14 +214,14 @@ object PlanMarkdown {
         }
         for (w in plan.workouts) {
             append("## Workout: ").append(w.name).append("\n\n")
-            for (e in w.exercises) {
+            for (raw in w.exercises) {
+                val e = raw.normalized()
                 append("### ").append(e.name).append('\n')
                 e.image?.let { append("![](").append(it.replace(" ", "%20")).append(")\n") }
                 for (p in e.props) append("- ").append(p.key).append(": ").append(p.value).append('\n')
-                for ((key, phase) in listOf(Keys.WARMUP to e.warmup, Keys.COOLDOWN to e.cooldown)) {
-                    if (phase == null) continue
-                    append("- ").append(key).append(": ").append(phase.duration).append('\n')
-                    for (p in phase.props) append("    - ").append(p.key).append(": ").append(p.value).append('\n')
+                for (sec in e.sections) {
+                    append("#### ").append(sec.name).append('\n')
+                    for (p in sec.props) append("- ").append(p.key).append(": ").append(p.value).append('\n')
                 }
                 append('\n')
             }

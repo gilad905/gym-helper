@@ -13,6 +13,7 @@ import gymhelper.core.RunState
 import gymhelper.core.Runner
 import gymhelper.core.Session
 import gymhelper.core.Workout
+import gymhelper.core.normalized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -83,10 +84,11 @@ object AppState {
     fun init(application: Application) {
         app = application
         dir = application.filesDir
-        load("plan.json", Plan.serializer())?.let { _plan.value = it }
+        // normalized(): older saves had treadmill warmup/cooldown; they become sections.
+        load("plan.json", Plan.serializer())?.let { _plan.value = it.normalized() }
         // Edits that were neither saved nor cancelled before the app was closed: keep them and
         // reopen in editing mode, so Save / Cancel still work.
-        load(DRAFT_BASE, Plan.serializer())?.let { draftBase = it; _locked.value = false }
+        load(DRAFT_BASE, Plan.serializer())?.let { draftBase = it.normalized(); _locked.value = false }
         load("history.json", History.serializer())?.let { _history.value = it }
         load("settings.json", Settings.serializer())?.let { _settings.value = it }
         load("run.json", RunState.serializer())?.let { _run.value = it }
