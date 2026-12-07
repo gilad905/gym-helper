@@ -329,7 +329,7 @@ private fun Finished(run: RunState, modifier: Modifier) {
         Text("${run.workoutName} · ${run.log.size} sets · $mins min", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Saved to history. Unlock 🔒 on the plan to set next session's targets.",
+            "Saved to history. Tap ✏️ on the plan to set next session's targets.",
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))

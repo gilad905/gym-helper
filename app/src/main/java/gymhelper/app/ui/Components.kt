@@ -218,7 +218,9 @@ fun ExerciseCard(
     onToggle: (() -> Unit)? = null,
     highlight: Boolean = false,
     done: Boolean = false,
-    canMove: Pair<Boolean, Boolean>? = null,
+    /** Drag handle (edit mode on the plan screen) to reorder exercises. */
+    dragHandle: Modifier? = null,
+    canDelete: Boolean = false,
 ) {
     val history by AppState.history.collectAsStateWithLifecycle()
     val last = remember(history, exercise.historyKey) { history.lastValues(exercise.historyKey) }
@@ -234,6 +236,10 @@ fun ExerciseCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().let { m -> if (onToggle != null) m.clickable { onToggle() } else m },
             ) {
+                if (!locked && dragHandle != null) {
+                    DragHandle(dragHandle)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Icon(
                     if (done) Icons.Filled.CheckCircle else exerciseIcon(exercise), null,
                     tint = if (done) GoGreen else MaterialTheme.colorScheme.primary,
@@ -259,13 +265,12 @@ fun ExerciseCard(
             }
             if (!expanded) return@Column
 
-            if (!locked && canMove != null) {
-                val (up, down) = canMove
+            if (!locked && canDelete) {
                 Row {
-                    IconButton(onClick = { moveExercise(workoutIndex, exerciseIndex, -1) }, enabled = up) { Icon(Icons.Filled.KeyboardArrowUp, "Move up") }
-                    IconButton(onClick = { moveExercise(workoutIndex, exerciseIndex, 1) }, enabled = down) { Icon(Icons.Filled.KeyboardArrowDown, "Move down") }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { deleteExercise(workoutIndex, exerciseIndex) }) { Icon(Icons.Filled.Delete, "Delete exercise") }
+                    TextButton(onClick = { deleteExercise(workoutIndex, exerciseIndex) }) {
+                        Icon(Icons.Filled.Delete, null); Spacer(Modifier.width(4.dp)); Text("Delete exercise")
+                    }
                 }
             }
             // Properties on the left, the photo in the top-right corner beside them.
@@ -495,13 +500,6 @@ fun ProgressDialog(exercise: Exercise, onDismiss: () -> Unit) {
 }
 
 fun <T> List<T>.replace(i: Int, v: T): List<T> = mapIndexed { j, x -> if (j == i) v else x }
-
-private fun moveExercise(w: Int, i: Int, d: Int) = AppState.updateWorkout(w) { wk ->
-    val l = wk.exercises.toMutableList()
-    val j = i + d
-    if (j in l.indices) { val t = l[i]; l[i] = l[j]; l[j] = t }
-    wk.copy(exercises = l)
-}
 
 private fun deleteExercise(w: Int, i: Int) = AppState.updateWorkout(w) { wk ->
     wk.copy(exercises = wk.exercises.filterIndexed { j, _ -> j != i })

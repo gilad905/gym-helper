@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
@@ -109,7 +109,7 @@ fun GymAppUi() {
                 ),
                 actions = {
                     if (locked) {
-                        IconButton(onClick = AppState::unlock) { Icon(Icons.Filled.Lock, "Unlock editing") }
+                        IconButton(onClick = AppState::unlock) { Icon(Icons.Filled.Edit, "Edit plan") }
                     } else {
                         TextButton(onClick = {
                             if (AppState.hasUnsavedEdits()) confirmCancel = true else AppState.cancelEdits()

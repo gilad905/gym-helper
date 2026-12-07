@@ -48,6 +48,7 @@ import gymhelper.core.Exercise
 import gymhelper.core.Plan
 import gymhelper.core.ScheduleEntry
 import gymhelper.core.Workout
+import gymhelper.core.moved
 import java.time.LocalDate
 
 @Composable
@@ -69,7 +70,7 @@ fun PlanScreen(plan: Plan, locked: Boolean, onImport: () -> Unit, modifier: Modi
             Spacer(Modifier.height(16.dp))
             Button(onClick = onImport) { Text("Import plan") }
             Spacer(Modifier.height(8.dp))
-            Text("Or unlock 🔒 to build one by hand.", style = MaterialTheme.typography.bodySmall)
+            Text("Or tap ✏️ to build one by hand.", style = MaterialTheme.typography.bodySmall)
         }
         return
     }
@@ -120,13 +121,35 @@ fun PlanScreen(plan: Plan, locked: Boolean, onImport: () -> Unit, modifier: Modi
                 }
             }
             if (workout != null) {
-                itemsIndexed(workout.exercises) { i, e ->
-                    ExerciseCard(
-                        wi, i, e, locked,
-                        expanded = i in expanded,
-                        onToggle = { expanded = if (i in expanded) expanded - i else expanded + i },
-                        canMove = (i > 0) to (i < workout.exercises.lastIndex),
-                    )
+                if (locked) {
+                    itemsIndexed(workout.exercises) { i, e ->
+                        ExerciseCard(
+                            wi, i, e, locked,
+                            expanded = i in expanded,
+                            onToggle = { expanded = if (i in expanded) expanded - i else expanded + i },
+                        )
+                    }
+                } else {
+                    // Edit mode: drag the ≡ handle on a card to reorder the exercises.
+                    item {
+                        ReorderableColumn(
+                            items = workout.exercises,
+                            spacing = 12.dp,
+                            onMove = { from, to ->
+                                AppState.updateWorkout(wi) { it.copy(exercises = it.exercises.moved(from, to)) }
+                                // Keep open cards open as they move.
+                                expanded = expanded.map { j -> if (j == from) to else if (j == to) from else j }.toSet()
+                            },
+                        ) { i, e, handle ->
+                            ExerciseCard(
+                                wi, i, e, locked,
+                                expanded = i in expanded,
+                                onToggle = { expanded = if (i in expanded) expanded - i else expanded + i },
+                                dragHandle = handle,
+                                canDelete = true,
+                            )
+                        }
+                    }
                 }
                 if (!locked) {
                     item {

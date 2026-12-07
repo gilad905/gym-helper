@@ -7,7 +7,7 @@ what's next ("Set 2 of 3", "Moving to Seated Row (03)").
 - Plans are imported/exported as markdown (a Notion export zip works as-is, photos included).
 - 1.5 min machine-switch timer replaces the last rest of each machine.
 - Timed cardio shows a set timer; the treadmill gets warmup → main → cooldown, each with its own slope/pace.
-- Every plan value is editable in place, locked by default (🔒 in the top bar). 🔇 mutes the beeps.
+- Every plan value is editable in place, read-only until you tap ✏️ in the top bar (Save / Cancel). 🔇 mutes the beeps.
 - The notification shows the current machine, set and a live countdown, and works with the screen off.
 - Workout history, with each value shown as last session → next (e.g. `Reps 12 → 15`).
 - Light/dark and colors follow the phone.
@@ -66,3 +66,8 @@ treadmill without sections gets Warmup 3 min, Main walk and Cooldown 3 min.
 - `core/` — plain Kotlin: model, markdown reader/writer, workout state machine, history. Tests run without
   the Android SDK: `gradle -p core test`.
 - `app/` — Android app (Jetpack Compose, Material 3), foreground service for timers and the notification.
+
+## Deploying
+
+Always deploy after every change: commit and push to `main`. CI tests, builds and republishes the
+[latest release](../../releases/latest). See `CLAUDE.md`.
