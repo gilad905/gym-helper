@@ -279,7 +279,7 @@ fun ExerciseCard(
                         onMove = { from, to -> update { e -> e.copy(props = e.props.moved(valueIdx[from], valueIdx[to])) } },
                     ) { _, i, handle ->
                         val p = exercise.props[i]
-                        PropRow(p, last?.get(p.key), locked, handle,
+                        PropRow(p, exercise.arrowFrom(p.key, p.value, System.currentTimeMillis()), locked, handle,
                             onKey = { k -> update { e -> e.copy(props = e.props.replace(i, p.copy(key = k))) } },
                             onValue = { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
                             onDelete = { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } },
@@ -411,7 +411,7 @@ private fun SectionsBlock(
                 onMove = { from, to -> setSection(k) { it.copy(props = it.props.moved(from, to)) } },
             ) { i, p, h ->
                 val required = p.key.equals(Keys.DURATION, true)
-                PropRow(p, last?.get(LastNext.sectionKey(sec.name, p.key)), locked, h,
+                PropRow(p, exercise.arrowFrom(LastNext.sectionKey(sec.name, p.key), p.value, System.currentTimeMillis()), locked, h,
                     onKey = { v -> if (!required) setSection(k) { it.copy(props = it.props.replace(i, p.copy(key = v))) } },
                     onValue = { v -> setSection(k) { it.copy(props = it.props.replace(i, p.copy(value = v))) } },
                     onDelete = if (required) null else ({ setSection(k) { it.copy(props = it.props.filterIndexed { j, _ -> j != i }) } }),

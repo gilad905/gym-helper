@@ -37,3 +37,35 @@ class HistoryTest {
         assertTrue("- Set 1: Reps 12, Weight 15 kg" in md, md)
     }
 }
+
+class ChangeArrowTest {
+    private val day = 24 * 60 * 60 * 1000L
+
+    private fun plan(reps: String, slope: String = "4") = Plan(workouts = listOf(Workout("W", listOf(
+        Exercise("Latzug (05)", props = listOf(Prop("Reps", reps), Prop("Notes", "x"))),
+        Exercise("Treadmill", sections = listOf(Section("Main walk", listOf(Prop("Duration", "25 min"), Prop("Slope", slope))))),
+    ))))
+
+    @Test
+    fun arrowForAWeekThenResetByNewChange() {
+        val p1 = recordChanges(plan("12"), plan("15"), now = 0)
+        val lat = p1.workouts[0].exercises[0]
+        assertEquals("12", lat.arrowFrom("Reps", "15", now = 6 * day))
+        assertEquals(null, lat.arrowFrom("Reps", "15", now = 7 * day))   // a week later: just the value
+
+        // Another change within the week restarts it, from the value it replaced.
+        val p2 = recordChanges(p1, p1.copy(workouts = listOf(p1.workouts[0].copy(exercises = listOf(
+            lat.copy(props = listOf(Prop("Reps", "18"), Prop("Notes", "x"))), p1.workouts[0].exercises[1])))), now = 5 * day)
+        val lat2 = p2.workouts[0].exercises[0]
+        assertEquals("15", lat2.arrowFrom("Reps", "18", now = 11 * day))
+        assertEquals(null, lat2.arrowFrom("Reps", "18", now = 12 * day))
+    }
+
+    @Test
+    fun sectionPropsAndNoChange() {
+        val p = recordChanges(plan("12", "4"), plan("12", "5"), now = 0)
+        val t = p.workouts[0].exercises[1]
+        assertEquals("4", t.arrowFrom(LastNext.sectionKey("Main walk", "Slope"), "5", now = day))
+        assertEquals(null, p.workouts[0].exercises[0].arrowFrom("Reps", "12", now = day))
+    }
+}

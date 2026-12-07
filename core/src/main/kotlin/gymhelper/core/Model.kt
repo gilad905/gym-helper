@@ -53,7 +53,21 @@ data class Exercise(
     val cooldown: Phase? = null,
     /** Cardio sections run back to back (e.g. Warmup, Main walk, Cooldown). Each has a Duration. */
     val sections: List<Section> = emptyList(),
+    /**
+     * Recent value changes, by property key (section props: [LastNext.sectionKey]). Drives the
+     * "old → new" arrow, shown for a week after the change.
+     */
+    val changes: Map<String, PropChange> = emptyMap(),
 ) {
+    /** The old value to show as "old → new", if [key] changed less than a week ago. */
+    fun arrowFrom(key: String, current: String, now: Long): String? =
+        changes[key]?.takeIf { now - it.at < PropChange.SHOW_FOR_MS && it.from.trim() != current.trim() }?.from
+
+    /** Every value property, including section ones, by change key. */
+    fun valuesByKey(): Map<String, String> = buildMap {
+        for (p in props) if (!isTextProp(p.key)) put(p.key, p.value)
+        for (sec in sections) for (p in sec.props) put(LastNext.sectionKey(sec.name, p.key), p.value)
+    }
     fun prop(key: String): String? = props.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 
     val type: ExerciseType
@@ -109,6 +123,30 @@ data class Exercise(
     /** Stable key for matching history entries to this exercise. */
     val historyKey: String get() = name.trim().lowercase()
 }
+
+@Serializable
+data class PropChange(val from: String, val at: Long) {
+    companion object {
+        const val SHOW_FOR_MS = 7L * 24 * 60 * 60 * 1000
+    }
+}
+
+/**
+ * Notes which values differ between [before] and [after] (e.g. when edits are saved). A new change
+ * restarts the week, showing the value it replaced.
+ */
+fun recordChanges(before: Plan, after: Plan, now: Long): Plan = after.copy(
+    workouts = after.workouts.map { w ->
+        val oldW = before.workout(w.name)
+        w.copy(exercises = w.exercises.map { e ->
+            val old = oldW?.exercises?.firstOrNull { it.historyKey == e.historyKey } ?: return@map e
+            val oldValues = old.valuesByKey()
+            val changed = e.valuesByKey().filter { (k, v) -> oldValues[k] != null && oldValues[k]!!.trim() != v.trim() }
+            if (changed.isEmpty()) e
+            else e.copy(changes = e.changes + changed.mapValues { (k, _) -> PropChange(oldValues[k]!!, now) })
+        })
+    },
+)
 
 /** A named part of a cardio exercise. Always has a Duration prop (3 min by default). */
 @Serializable

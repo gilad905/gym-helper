@@ -14,6 +14,7 @@ import gymhelper.core.Runner
 import gymhelper.core.Session
 import gymhelper.core.Workout
 import gymhelper.core.normalized
+import gymhelper.core.recordChanges
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -132,6 +133,8 @@ object AppState {
 
     /** Keep the edits and lock again. */
     fun saveEdits() {
+        // Changed values get an "old → new" arrow for a week.
+        draftBase?.let { base -> _plan.value = recordChanges(base, _plan.value, now()) }
         draftBase = null
         _locked.value = true
         val p = _plan.value
