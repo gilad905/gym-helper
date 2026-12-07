@@ -264,7 +264,7 @@ fun ExerciseCard(
                     IconButton(onClick = { deleteExercise(workoutIndex, exerciseIndex) }) { Icon(Icons.Filled.Delete, "Delete exercise") }
                 }
             }
-            if (exercise.image != null) PlanImage(exercise.image, Modifier.fillMaxWidth().height(170.dp))
+            if (exercise.image != null) PlanImage(exercise.image, Modifier.fillMaxWidth().height(85.dp))
 
             // Value properties; in edit mode drag the ≡ handle to reorder them.
             val valueIdx = exercise.props.indices.filter { !exercise.isTextProp(exercise.props[it].key) }
