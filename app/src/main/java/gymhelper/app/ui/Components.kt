@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
@@ -144,7 +146,7 @@ fun LastNextText(last: String?, next: String, big: Boolean = false) {
 
 /** Photo thumbnail; tap to see the whole picture (pinch to zoom). */
 @Composable
-fun PlanImage(path: String?, modifier: Modifier = Modifier) {
+fun PlanImage(path: String?, modifier: Modifier = Modifier, fit: Boolean = false) {
     val bmp by produceState<Bitmap?>(null, path) {
         value = withContext(Dispatchers.IO) { AppState.imageFile(path)?.let { decodeSampled(it, 900) } }
     }
@@ -152,8 +154,10 @@ fun PlanImage(path: String?, modifier: Modifier = Modifier) {
     bmp?.let {
         Image(
             it.asImageBitmap(), contentDescription = "Photo, tap to enlarge",
-            modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable { full = true },
-            contentScale = ContentScale.Crop,
+            // fit: keep the whole picture; width follows its aspect ratio at the given height.
+            modifier = (if (fit) modifier.aspectRatio(it.width.toFloat() / it.height.coerceAtLeast(1)) else modifier)
+                .clip(RoundedCornerShape(8.dp)).clickable { full = true },
+            contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
         )
     }
     if (full) FullImage(path) { full = false }
@@ -264,21 +268,28 @@ fun ExerciseCard(
                     IconButton(onClick = { deleteExercise(workoutIndex, exerciseIndex) }) { Icon(Icons.Filled.Delete, "Delete exercise") }
                 }
             }
-            if (exercise.image != null) PlanImage(exercise.image, Modifier.fillMaxWidth().height(85.dp))
-
-            // Value properties; in edit mode drag the ≡ handle to reorder them.
-            val valueIdx = exercise.props.indices.filter { !exercise.isTextProp(exercise.props[it].key) }
-            ReorderableColumn(
-                items = valueIdx,
-                enabled = !locked,
-                onMove = { from, to -> update { e -> e.copy(props = e.props.moved(valueIdx[from], valueIdx[to])) } },
-            ) { _, i, handle ->
-                val p = exercise.props[i]
-                PropRow(p, last?.get(p.key), locked, handle,
-                    onKey = { k -> update { e -> e.copy(props = e.props.replace(i, p.copy(key = k))) } },
-                    onValue = { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
-                    onDelete = { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } },
-                )
+            // Properties on the left, the photo in the top-right corner beside them.
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    // Value properties; in edit mode drag the ≡ handle to reorder them.
+                    val valueIdx = exercise.props.indices.filter { !exercise.isTextProp(exercise.props[it].key) }
+                    ReorderableColumn(
+                        items = valueIdx,
+                        enabled = !locked,
+                        onMove = { from, to -> update { e -> e.copy(props = e.props.moved(valueIdx[from], valueIdx[to])) } },
+                    ) { _, i, handle ->
+                        val p = exercise.props[i]
+                        PropRow(p, last?.get(p.key), locked, handle,
+                            onKey = { k -> update { e -> e.copy(props = e.props.replace(i, p.copy(key = k))) } },
+                            onValue = { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
+                            onDelete = { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } },
+                        )
+                    }
+                }
+                if (exercise.image != null) {
+                    Spacer(Modifier.width(8.dp))
+                    PlanImage(exercise.image, Modifier.height(85.dp).widthIn(max = 140.dp), fit = true)
+                }
             }
 
             if (exercise.sections.isNotEmpty() || (!locked && exercise.type != ExerciseType.STRENGTH)) {
