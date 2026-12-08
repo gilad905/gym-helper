@@ -15,6 +15,7 @@ import gymhelper.core.Session
 import gymhelper.core.Workout
 import gymhelper.core.normalized
 import gymhelper.core.recordChanges
+import gymhelper.core.valueChanges
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -134,7 +135,12 @@ object AppState {
     /** Keep the edits and lock again. */
     fun saveEdits() {
         // Changed values get an "old → new" arrow for a week.
-        draftBase?.let { base -> _plan.value = recordChanges(base, _plan.value, now()) }
+        draftBase?.let { base ->
+            val t = now()
+            // Property changes (not notes) also go to the history log.
+            _history.value = _history.value.addChanges(t, valueChanges(base, _plan.value))
+            _plan.value = recordChanges(base, _plan.value, t)
+        }
         draftBase = null
         _locked.value = true
         val p = _plan.value
@@ -187,6 +193,9 @@ object AppState {
 
     fun deleteSession(id: Long) { _history.value = _history.value.remove(id) }
     fun deleteAllSessions() { _history.value = History() }
+    fun deleteChangeRecord(at: Long) { _history.value = _history.value.removeChanges(at) }
+    fun setSessionNotes(id: Long, notes: String) { _history.value = _history.value.setNotes(id, notes) }
+    fun sessionNotes(id: Long): String = _history.value.sessions.firstOrNull { it.id == id }?.notes ?: ""
 
     // ---- workout run ----
 

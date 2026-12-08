@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ButtonDefaults
@@ -317,8 +320,10 @@ private fun Modifier.silenceOnTouch(): Modifier = pointerInput(Unit) {
 private fun Finished(run: RunState, modifier: Modifier) {
     val last = run.log.lastOrNull()?.at ?: run.startedAt
     val mins = ((last - run.startedAt) / 60000).coerceAtLeast(0)
+    // Notes go straight into this workout's history entry (its id is the start time).
+    var notes by remember(run.startedAt) { mutableStateOf(AppState.sessionNotes(run.startedAt)) }
     Column(
-        modifier.fillMaxSize().padding(32.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -332,6 +337,18 @@ private fun Finished(run: RunState, modifier: Modifier) {
             "Saved to history. Tap ✏️ on the plan to set next session's targets.",
             textAlign = TextAlign.Center,
         )
+        if (run.log.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it; AppState.setSessionNotes(run.startedAt, it) },
+                label = { Text("Notes for this workout") },
+                placeholder = { Text("How did it go?") },
+                leadingIcon = { Icon(Icons.Filled.EditNote, null) },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(24.dp))
         Button(onClick = AppState::dismissFinished, modifier = Modifier.height(56.dp)) {
             Icon(Icons.Filled.Check, null); Spacer(Modifier.width(8.dp)); Text("Close")

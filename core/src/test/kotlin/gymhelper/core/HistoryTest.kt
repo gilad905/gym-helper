@@ -34,7 +34,34 @@ class HistoryTest {
         val log = SetLog("row", 0, 1, null, 0, mapOf(LastNext.NAME_KEY to "Seated Row", "Reps" to "12", "Weight" to "15 kg"))
         val md = HistoryMarkdown.write(History(listOf(Session(1, "Full Body", 0, 3_600_000, listOf(log)))), ZoneOffset.UTC)
         assertTrue("## Thu 1970-01-01 00:00 · Full Body (60 min)" in md, md)
-        assertTrue("- Set 1: Reps 12, Weight 15 kg" in md, md)
+        assertTrue("### Seated Row\n- Sets: 1\n- Reps 12, Weight 15 kg" in md, md)
+    }
+
+    @Test
+    fun oneSummaryPerExerciseAndSectionsOnlyOwnValues() {
+        val row = Exercise("Row", props = listOf(Prop("Sets", "3"), Prop("Reps", "12")))
+        val tm = Exercise("Treadmill", sections = listOf(
+            Section("Warmup", listOf(Prop("Duration", "3 min"), Prop("Slope", "2"))),
+            Section("Main walk", listOf(Prop("Duration", "25 min"), Prop("Slope", "6"))),
+        ))
+        val logs = (1..3).map { SetLog(row.historyKey, 0, it, null, it.toLong(), LastNext.snapshot(row)) } +
+            tm.sections.mapIndexed { i, sec -> SetLog(tm.historyKey, 1, 1, sec.name, 10L + i, LastNext.snapshot(tm)) }
+        val s = Session(1, "W", 0, 1, logs, notes = "Felt strong")
+        val (r, t) = s.summaries()
+        assertEquals(3, r.setsDone); assertEquals(3, r.setsPlanned)
+        assertEquals(listOf("Reps" to "12"), r.values)
+        assertEquals(listOf("Warmup", "Main walk"), t.sections.map { it.name })
+        assertEquals(listOf("Duration" to "25 min", "Slope" to "6"), t.sections[1].values)
+        assertTrue(t.values.isEmpty())
+
+        val plan = Plan(workouts = listOf(Workout("W", listOf(row))))
+        val plan2 = Plan(workouts = listOf(Workout("W", listOf(row.copy(props = listOf(Prop("Sets", "3"), Prop("Reps", "15")))))))
+        val h = History(listOf(s)).addChanges(100, valueChanges(plan, plan2))
+        assertEquals(listOf(ValueChange("W", "Row", "Reps", "12", "15")), h.changeLog.single().changes)
+        val md = HistoryMarkdown.write(h, ZoneOffset.UTC)
+        assertTrue("> Felt strong" in md, md)
+        assertTrue("- Row — Reps: 12 → 15" in md, md)
+        assertTrue("- Main walk: Duration 25 min, Slope 6" in md, md)
     }
 }
 

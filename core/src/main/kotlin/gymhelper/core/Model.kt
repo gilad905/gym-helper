@@ -148,6 +148,23 @@ fun recordChanges(before: Plan, after: Plan, now: Long): Plan = after.copy(
     },
 )
 
+/** One property value that changed when edits were saved. */
+@Serializable
+data class ValueChange(val workout: String, val exercise: String, val key: String, val from: String, val to: String)
+
+/** Value changes between two versions of the plan (text props like Notes are ignored). */
+fun valueChanges(before: Plan, after: Plan): List<ValueChange> = after.workouts.flatMap { w ->
+    val oldW = before.workout(w.name) ?: return@flatMap emptyList()
+    w.exercises.flatMap { e ->
+        val old = oldW.exercises.firstOrNull { it.historyKey == e.historyKey } ?: return@flatMap emptyList()
+        val oldValues = old.valuesByKey()
+        e.valuesByKey().mapNotNull { (k, v) ->
+            val o = oldValues[k] ?: return@mapNotNull null
+            if (o.trim() == v.trim()) null else ValueChange(w.name, e.name, k, o, v)
+        }
+    }
+}
+
 /** A named part of a cardio exercise. Always has a Duration prop (3 min by default). */
 @Serializable
 data class Section(
