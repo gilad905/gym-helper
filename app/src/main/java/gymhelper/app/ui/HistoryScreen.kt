@@ -63,6 +63,7 @@ import gymhelper.app.AppState
 import gymhelper.core.ChangeRecord
 import gymhelper.core.ExerciseSummary
 import gymhelper.core.Session
+import gymhelper.core.formatMinutes
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -171,7 +172,7 @@ private fun SessionCard(s: Session, onDelete: () -> Unit) {
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val mins = ((s.endedAt - s.startedAt) / 60000).coerceAtLeast(0)
-                Pill(Icons.Filled.Schedule, "$mins min")
+                Pill(Icons.Filled.Schedule, formatMinutes(mins))
                 Pill(Icons.Filled.FitnessCenter, "${summaries.size} exercise${if (summaries.size == 1) "" else "s"}")
                 val sets = summaries.sumOf { it.setsDone }
                 if (sets > 0) Pill(Icons.Filled.Layers, "$sets sets")

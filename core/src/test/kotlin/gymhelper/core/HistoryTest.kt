@@ -33,8 +33,15 @@ class HistoryTest {
     fun writesHistoryMarkdown() {
         val log = SetLog("row", 0, 1, null, 0, mapOf(LastNext.NAME_KEY to "Seated Row", "Reps" to "12", "Weight" to "15 kg"))
         val md = HistoryMarkdown.write(History(listOf(Session(1, "Full Body", 0, 3_600_000, listOf(log)))), ZoneOffset.UTC)
-        assertTrue("## Thu 1970-01-01 00:00 · Full Body (60 min)" in md, md)
+        assertTrue("## Thu 1970-01-01 00:00 · Full Body (1 hr 0 min)" in md, md)
         assertTrue("### Seated Row\n- Sets: 1\n- Reps 12, Weight 15 kg" in md, md)
+    }
+
+    @Test
+    fun formatsLongDurations() {
+        assertEquals("59 min", formatMinutes(59))
+        assertEquals("1 hr 5 min", formatMinutes(65))
+        assertEquals("2 hrs 10 min", formatMinutes(130))
     }
 
     @Test

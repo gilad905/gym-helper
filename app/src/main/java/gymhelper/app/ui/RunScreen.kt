@@ -331,7 +331,7 @@ private fun Finished(run: RunState, modifier: Modifier) {
         Spacer(Modifier.height(12.dp))
         Text("Workout complete", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        Text("${run.workoutName} · ${run.log.size} sets · $mins min", style = MaterialTheme.typography.titleMedium)
+        Text("${run.workoutName} · ${run.log.size} sets · ${gymhelper.core.formatMinutes(mins)}", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
             "Saved to history. Tap ✏️ on the plan to set next session's targets.",

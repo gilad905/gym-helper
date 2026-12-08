@@ -95,6 +95,10 @@ data class History(
         }
 }
 
+/** "45 min", or past an hour "1 hr 5 min" / "2 hrs 10 min". */
+fun formatMinutes(mins: Long): String =
+    if (mins < 60) "$mins min" else "${mins / 60} hr${if (mins / 60 == 1L) "" else "s"} ${mins % 60} min"
+
 object LastNext {
     /** Snapshot of an exercise's values for logging. */
     fun snapshot(e: Exercise): Map<String, String> = buildMap {
@@ -137,7 +141,7 @@ object HistoryMarkdown {
                     val s = entry
                     val mins = ((s.endedAt - s.startedAt) / 60000).coerceAtLeast(0)
                     append("## ").append(date(s.startedAt)).append(" · ").append(s.workoutName)
-                        .append(" (").append(mins).append(" min)\n\n")
+                        .append(" (").append(formatMinutes(mins)).append(")\n\n")
                     if (s.notes.isNotBlank()) append("> ").append(s.notes.trim().replace("\n", "\n> ")).append("\n\n")
                     for (x in s.summaries()) {
                         append("### ").append(x.name).append('\n')
