@@ -113,14 +113,14 @@ fun EditField(
 ) {
     var text by remember { mutableStateOf(value) }
     LaunchedEffect(value) { if (value != text) text = value }
-    OutlinedTextField(
+    NormalTextSize { OutlinedTextField(
         value = text,
         onValueChange = { text = it; onChange(it) },
         modifier = modifier,
         label = label?.let { { Text(it) } },
         singleLine = singleLine,
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-    )
+    ) }
 }
 
 /** "12 → 15": last session's value struck lightly, next value bold. */

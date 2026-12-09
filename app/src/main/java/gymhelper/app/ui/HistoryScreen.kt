@@ -224,8 +224,10 @@ private fun NotesDialog(s: Session, onClose: () -> Unit) {
                 Text("${s.workoutName} · ${date(s.startedAt)}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(8.dp))
-                OutlinedTextField(text, { text = it }, placeholder = { Text("How did it go?") }, minLines = 4,
-                    modifier = Modifier.fillMaxWidth())
+                NormalTextSize {
+                    OutlinedTextField(text, { text = it }, placeholder = { Text("How did it go?") }, minLines = 4,
+                        modifier = Modifier.fillMaxWidth())
+                }
             }
         },
         confirmButton = { TextButton(onClick = { AppState.setSessionNotes(s.id, text.trim()); onClose() }) { Text("Save") } },

@@ -36,6 +36,11 @@ private fun Typography.scaled(f: Float) = Typography(
     labelLarge = labelLarge.scaled(f), labelMedium = labelMedium.scaled(f), labelSmall = labelSmall.scaled(f),
 )
 
+/** Text fields always use the Normal text size, so editing stays readable on Large/Huge. */
+@Composable
+fun NormalTextSize(content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme, typography = Typography(), content = content)
+
 @Composable
 fun GymTheme(content: @Composable () -> Unit) {
     val settings by AppState.settings.collectAsStateWithLifecycle()

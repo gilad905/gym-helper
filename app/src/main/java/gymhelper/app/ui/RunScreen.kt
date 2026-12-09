@@ -224,7 +224,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 ) { Icon(if (run.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (run.paused) "Resume" else "Pause") }
                 FilledTonalButton(
                     onClick = { AppState.addTime(30) }, enabled = run.counting || run.paused, modifier = Modifier.weight(1f),
-                ) { Text("+30s") }
+                ) { Text("+30") }
                 FilledTonalButton(onClick = AppState::skip, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.SkipNext, "Skip")
                 }
@@ -339,6 +339,7 @@ private fun Finished(run: RunState, modifier: Modifier) {
         )
         if (run.log.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
+            NormalTextSize {
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it; AppState.setSessionNotes(run.startedAt, it) },
@@ -348,6 +349,7 @@ private fun Finished(run: RunState, modifier: Modifier) {
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
+            }
         }
         Spacer(Modifier.height(24.dp))
         Button(onClick = AppState::dismissFinished, modifier = Modifier.height(56.dp)) {
