@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -157,6 +159,8 @@ private fun RoundIcon(icon: ImageVector, container: Color, content: Color) {
 @Composable
 private fun SessionCard(s: Session, onDelete: () -> Unit) {
     var open by rememberSaveable(s.id) { mutableStateOf(false) }
+    var editNotes by remember { mutableStateOf(false) }
+    if (editNotes) NotesDialog(s) { editNotes = false }
     val summaries = remember(s) { s.summaries() }
     val cs = MaterialTheme.colorScheme
     Card(Modifier.fillMaxWidth().animateContentSize().clickable { open = !open }) {
@@ -177,7 +181,10 @@ private fun SessionCard(s: Session, onDelete: () -> Unit) {
                 val sets = summaries.sumOf { it.setsDone }
                 if (sets > 0) Pill(Icons.Filled.Layers, "$sets sets")
             }
-            if (s.notes.isNotBlank()) Notes(s.notes)
+            if (s.notes.isNotBlank()) Notes(s.notes) { editNotes = true }
+            else TextButton(onClick = { editNotes = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Icon(Icons.Filled.EditNote, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Add notes")
+            }
             if (open) {
                 for (x in summaries) {
                     HorizontalDivider()
@@ -193,15 +200,37 @@ private fun SessionCard(s: Session, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun Notes(text: String) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) {
+private fun Notes(text: String, onEdit: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp), onClick = onEdit) {
         Row(Modifier.fillMaxWidth().padding(12.dp)) {
             Icon(Icons.Filled.EditNote, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             Spacer(Modifier.width(8.dp))
             Text(text.trim(), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSecondaryContainer)
+                color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.Edit, "Edit notes", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
     }
+}
+
+/** Edit a past workout's notes; Save writes them to history, Cancel leaves them as they were. */
+@Composable
+private fun NotesDialog(s: Session, onClose: () -> Unit) {
+    var text by remember { mutableStateOf(s.notes) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Workout notes") },
+        text = {
+            Column {
+                Text("${s.workoutName} · ${date(s.startedAt)}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(8.dp))
+                OutlinedTextField(text, { text = it }, placeholder = { Text("How did it go?") }, minLines = 4,
+                    modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(onClick = { AppState.setSessionNotes(s.id, text.trim()); onClose() }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
