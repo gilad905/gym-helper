@@ -34,6 +34,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -113,14 +122,48 @@ fun EditField(
 ) {
     var text by remember { mutableStateOf(value) }
     LaunchedEffect(value) { if (value != text) text = value }
-    NormalTextSize { OutlinedTextField(
-        value = text,
-        onValueChange = { text = it; onChange(it) },
-        modifier = modifier,
-        label = label?.let { { Text(it) } },
-        singleLine = singleLine,
-        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-    ) }
+    // Compact outlined field: small inner padding so values stay readable on narrow rows.
+    NormalTextSize {
+        val interaction = remember { MutableInteractionSource() }
+        val colors = OutlinedTextFieldDefaults.colors()
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it; onChange(it) },
+            modifier = modifier.defaultMinSize(minHeight = 40.dp),
+            singleLine = singleLine,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            interactionSource = interaction,
+            keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+        ) { inner ->
+            OutlinedTextFieldDefaults.DecorationBox(
+                value = text,
+                innerTextField = inner,
+                enabled = true,
+                singleLine = singleLine,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interaction,
+                label = label?.let { { Text(it) } },
+                colors = colors,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = true, isError = false, interactionSource = interaction, colors = colors,
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** Small ✕ for removing a property: much narrower than a standard icon button. */
+@Composable
+fun RemoveButton(onClick: () -> Unit) {
+    Icon(
+        Icons.Filled.Close, "Remove",
+        modifier = Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onClick).padding(4.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** "12 → 15": last session's value struck lightly, next value bold. */
@@ -311,9 +354,8 @@ fun ExerciseCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EditField(p.value, { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
                             Modifier.weight(1f), label = p.key, singleLine = false)
-                        IconButton(onClick = { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } }) {
-                            Icon(Icons.Filled.Close, "Remove")
-                        }
+                        Spacer(Modifier.width(4.dp))
+                        RemoveButton { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } }
                     }
                 }
             }
@@ -354,17 +396,17 @@ private fun PropRow(
             Column(Modifier.weight(0.55f)) { LastNextText(last, p.value) }
         }
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             handle?.let { DragHandle(it) }
             if (onDelete == null) {
                 // Required (e.g. a section's Duration): the name can't change.
-                Text(p.key, Modifier.weight(0.4f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                Text(p.key, Modifier.weight(0.4f).padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
             } else {
                 EditField(p.key, onKey, Modifier.weight(0.4f))
             }
             EditField(p.value, onValue, Modifier.weight(0.6f))
-            if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Filled.Close, "Remove") }
-            else Spacer(Modifier.width(48.dp))
+            if (onDelete != null) RemoveButton(onDelete)
+            else Spacer(Modifier.width(28.dp))
         }
     }
 }
@@ -373,7 +415,7 @@ private fun PropRow(
 private fun DragHandle(handle: Modifier) {
     Icon(
         Icons.Filled.DragHandle, "Drag to reorder",
-        modifier = handle.size(28.dp),
+        modifier = handle.size(24.dp),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
