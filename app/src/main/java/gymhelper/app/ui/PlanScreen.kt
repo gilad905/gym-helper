@@ -136,7 +136,7 @@ fun PlanScreen(plan: Plan, locked: Boolean, onImport: () -> Unit, modifier: Modi
                             items = workout.exercises,
                             spacing = 12.dp,
                             onMove = { from, to ->
-                                AppState.updateWorkout(wi) { it.copy(exercises = it.exercises.moved(from, to)) }
+                                AppState.moveExercise(wi, from, to)
                                 // Keep open cards open as they move.
                                 expanded = expanded.map { j -> if (j == from) to else if (j == to) from else j }.toSet()
                             },

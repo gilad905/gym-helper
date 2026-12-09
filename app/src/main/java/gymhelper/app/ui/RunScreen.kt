@@ -109,6 +109,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
     var cardTop by remember { mutableIntStateOf(0) }
     // Where each exercise card sits in the scrolling content, to jump to it.
     val exerciseY = remember { mutableStateMapOf<Int, Int>() }
+    var listTop by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(Int.MAX_VALUE / 2) }
     val folded = scroll.value > cardTop + cardHeight * 0.6f
     val timeText = Durations.format(((remaining + 999) / 1000).toInt())
@@ -189,7 +190,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                                 Beeper.stop()
                                 val i = step.exerciseIndex
                                 expanded = expanded + i
-                                scope.launch { exerciseY[i]?.let { y -> scroll.animateScrollTo(y) } }
+                                scope.launch { exerciseY[i]?.let { y -> scroll.animateScrollTo(listTop + y) } }
                             },
                         )
                     }
@@ -233,8 +234,18 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
             val done = run.doneExercises()
             val ahead = run.remainingOrder()
             // Always in plan order; done ones stay in place, ticked, and are skipped when moving on.
-            workout?.exercises?.indices?.forEach { i ->
-                val e = workout?.exercises?.getOrNull(i) ?: return@forEach
+            // In edit mode, drag the ≡ handle to reorder; the rest of the workout follows the new order.
+            val exList = workout?.exercises.orEmpty()
+            ReorderableColumn(
+                items = exList,
+                enabled = !locked,
+                spacing = 12.dp,
+                modifier = Modifier.onGloballyPositioned { c -> listTop = c.positionInParent().y.toInt() },
+                onMove = { from, to ->
+                    AppState.moveExercise(wi, from, to)
+                    expanded = expanded.map { j -> if (j == from) to else if (j == to) from else j }.toSet()
+                },
+            ) { i, e, handle ->
                 ExerciseCard(
                     wi, i, e, locked,
                     modifier = Modifier
@@ -253,6 +264,7 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                     },
                     highlight = i == step.exerciseIndex,
                     done = i in done,
+                    dragHandle = handle,
                 )
             }
             TextButton(onClick = { confirmEnd = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {

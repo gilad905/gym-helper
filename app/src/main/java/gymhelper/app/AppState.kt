@@ -13,6 +13,7 @@ import gymhelper.core.RunState
 import gymhelper.core.Runner
 import gymhelper.core.Session
 import gymhelper.core.Workout
+import gymhelper.core.moved
 import gymhelper.core.normalized
 import gymhelper.core.recordChanges
 import gymhelper.core.valueChanges
@@ -180,6 +181,14 @@ object AppState {
 
     fun updateWorkout(workoutIndex: Int, f: (Workout) -> Workout) = updatePlan { p ->
         p.copy(workouts = p.workouts.mapIndexed { i, w -> if (i == workoutIndex) f(w) else w })
+    }
+
+    /** Drag-reorder exercises; a running workout of this plan follows along. */
+    fun moveExercise(workoutIndex: Int, from: Int, to: Int) {
+        updateWorkout(workoutIndex) { it.copy(exercises = it.exercises.moved(from, to)) }
+        val w = _plan.value.workouts.getOrNull(workoutIndex) ?: return
+        val s = _settings.value
+        mutate { r -> if (r.workoutName == w.name) runner.moveExercise(r, w, from, to, s.transitionSec, s.defaultRestSec) else r }
     }
 
     fun updateExercise(workoutIndex: Int, exerciseIndex: Int, f: (Exercise) -> Exercise) =

@@ -193,6 +193,43 @@ class Runner(private val snapshot: (exerciseIndex: Int) -> Pair<String, Map<Stri
         }
     }
 
+    /**
+     * The exercise at [from] was dragged to [to] in the plan ([workout] is the plan after the move).
+     * Indexes in the run are updated, and the exercises not started yet follow the new order.
+     * The current exercise and any running timer are kept.
+     */
+    fun moveExercise(s: RunState, workout: Workout, from: Int, to: Int, transitionSec: Int, defaultRestSec: Int): RunState {
+        if (from == to) return s
+        val newOrder = workout.exercises.indices.toList().moved(from, to)   // position -> old index
+        val newIndex = IntArray(newOrder.size).also { a -> newOrder.forEachIndexed { pos, old -> a[old] = pos } }
+        fun map(i: Int) = newIndex.getOrElse(i) { i }
+        val r = s.copy(
+            steps = s.steps.map { it.copy(exerciseIndex = map(it.exerciseIndex)) },
+            log = s.log.map { it.copy(exerciseIndex = map(it.exerciseIndex)) },
+        )
+        val step = r.step ?: return r
+        val cur = step.exerciseIndex
+        val others = r.remainingOrder().filter { it != cur }.sorted()
+        val head = r.steps.take(r.index)
+        return when {
+            step.kind == StepKind.TRANSITION || r.canChooseNext -> {
+                // Current machine not started yet: it stays next, the rest follow the plan order.
+                val order = listOf(cur) + others
+                if (step.kind == StepKind.TRANSITION) r.copy(steps = head + step + Steps.build(workout, order, transitionSec, defaultRestSec))
+                else r.copy(steps = head + Steps.build(workout, order, transitionSec, defaultRestSec))
+            }
+            else -> {
+                // Mid-exercise: finish its remaining steps, then the rest in plan order.
+                val rest = r.steps.drop(r.index)
+                val curSteps = rest.takeWhile { it.exerciseIndex == cur && it.kind != StepKind.TRANSITION }
+                val tail = if (others.isEmpty()) emptyList()
+                else listOf(Step(StepKind.TRANSITION, others[0], 1, 1, transitionSec, autoStart = true)) +
+                    Steps.build(workout, others, transitionSec, defaultRestSec)
+                r.copy(steps = head + curSteps + tail)
+            }
+        }
+    }
+
     /** Skip forward without logging. */
     fun skip(s: RunState, now: Long): RunResult = advance(s, now)
 

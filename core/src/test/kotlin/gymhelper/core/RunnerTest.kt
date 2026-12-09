@@ -95,6 +95,29 @@ class ChooseNextTest {
     private val r = Runner { i -> full.exercises[i].historyKey to LastNext.snapshot(full.exercises[i]) }
 
     @Test
+    fun reorderDuringRun() {
+        var s = r.start(full, 90, 90, now = 0)
+        s = r.primary(s, 0).state                 // start crosstrainer (0)
+        // Mid-exercise: drag the last exercise (7) to position 1.
+        val moved = full.copy(exercises = full.exercises.moved(7, 1))
+        s = r.moveExercise(s, moved, 7, 1, 90, 90)
+        assertEquals(0, s.step!!.exerciseIndex)
+        assertTrue(s.counting)                    // running timer kept
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7), s.remainingOrder())
+        assertEquals(full.exercises[7].name, moved.exercises[s.remainingOrder()[1]].name)
+
+        s = r.tick(s, 600_000).state              // done -> moving to the dragged one
+        assertEquals(StepKind.TRANSITION, s.step!!.kind)
+        assertEquals(1, s.step!!.exerciseIndex)
+        // While moving: drag the next one (1) down to the end; it stays next, now at index 7.
+        val moved2 = moved.copy(exercises = moved.exercises.moved(1, 7))
+        s = r.moveExercise(s, moved2, 1, 7, 90, 90)
+        assertEquals(7, s.step!!.exerciseIndex)
+        assertEquals(listOf(7, 1, 2, 3, 4, 5, 6), s.remainingOrder())
+        assertEquals(setOf(0), s.doneExercises())
+    }
+
+    @Test
     fun pickAnotherMachineWhileMoving() {
         var s = r.start(full, 90, 90, now = 0)
         s = r.primary(s, 0).state                 // start crosstrainer
