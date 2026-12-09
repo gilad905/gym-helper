@@ -34,6 +34,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
@@ -316,27 +320,40 @@ fun ExerciseCard(
                     }
                 }
             }
-            // Properties on the left, the photo in the top-right corner beside them.
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    // Value properties; in edit mode drag the ≡ handle to reorder them.
-                    val valueIdx = exercise.props.indices.filter { !exercise.isTextProp(exercise.props[it].key) }
-                    ReorderableColumn(
-                        items = valueIdx,
-                        enabled = !locked,
-                        onMove = { from, to -> update { e -> e.copy(props = e.props.moved(valueIdx[from], valueIdx[to])) } },
-                    ) { _, i, handle ->
-                        val p = exercise.props[i]
+            // The photo floats in the top-right corner: rows beside it make room for it, rows
+            // below it get the whole width of the card.
+            val density = LocalDensity.current
+            var imgSize by remember { mutableStateOf(IntSize.Zero) }
+            val rowHeights = remember { mutableStateMapOf<Int, Int>() }
+            val gapPx = with(density) { 8.dp.toPx() }
+            Box(Modifier.fillMaxWidth()) {
+                // Value properties; in edit mode drag the ≡ handle to reorder them.
+                val valueIdx = exercise.props.indices.filter { !exercise.isTextProp(exercise.props[it].key) }
+                ReorderableColumn(
+                    items = valueIdx,
+                    enabled = !locked,
+                    spacing = 8.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    onMove = { from, to -> update { e -> e.copy(props = e.props.moved(valueIdx[from], valueIdx[to])) } },
+                ) { k, i, handle ->
+                    val p = exercise.props[i]
+                    val top = (0 until k).sumOf { j -> (rowHeights[j] ?: 0) + gapPx.toDouble() }
+                    val beside = exercise.image != null && top < imgSize.height
+                    val endPad = if (beside) with(density) { imgSize.width.toDp() } + 8.dp else 0.dp
+                    Box(Modifier.fillMaxWidth().onSizeChanged { rowHeights[k] = it.height }.padding(end = endPad)) {
                         PropRow(p, exercise.arrowFrom(p.key, p.value, System.currentTimeMillis()), locked, handle,
-                            onKey = { k -> update { e -> e.copy(props = e.props.replace(i, p.copy(key = k))) } },
+                            onKey = { kk -> update { e -> e.copy(props = e.props.replace(i, p.copy(key = kk))) } },
                             onValue = { v -> update { e -> e.copy(props = e.props.replace(i, p.copy(value = v))) } },
                             onDelete = { update { e -> e.copy(props = e.props.filterIndexed { j, _ -> j != i }) } },
                         )
                     }
                 }
                 if (exercise.image != null) {
-                    Spacer(Modifier.width(8.dp))
-                    PlanImage(exercise.image, Modifier.height(85.dp).widthIn(max = 140.dp), fit = true)
+                    PlanImage(
+                        exercise.image,
+                        Modifier.align(Alignment.TopEnd).height(85.dp).widthIn(max = 140.dp).onSizeChanged { imgSize = it },
+                        fit = true,
+                    )
                 }
             }
 
