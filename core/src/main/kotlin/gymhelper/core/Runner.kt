@@ -124,6 +124,12 @@ data class RunState(
             return steps.take(index).none { it.exerciseIndex == st.exerciseIndex && isWork(it) }
         }
 
+    /** Same run with every exercise index passed through [map] (after the plan's order changed). */
+    fun reindexed(map: (Int) -> Int): RunState = copy(
+        steps = steps.map { it.copy(exerciseIndex = map(it.exerciseIndex)) },
+        log = log.map { it.copy(exerciseIndex = map(it.exerciseIndex)) },
+    )
+
     /** The next step that needs you at a machine (for "up next" display). */
     fun nextWorkStep(): Step? = steps.drop(index + 1).firstOrNull { it.kind == StepKind.SET || it.kind == StepKind.TIMED }
 }
@@ -203,10 +209,7 @@ class Runner(private val snapshot: (exerciseIndex: Int) -> Pair<String, Map<Stri
         val newOrder = workout.exercises.indices.toList().moved(from, to)   // position -> old index
         val newIndex = IntArray(newOrder.size).also { a -> newOrder.forEachIndexed { pos, old -> a[old] = pos } }
         fun map(i: Int) = newIndex.getOrElse(i) { i }
-        val r = s.copy(
-            steps = s.steps.map { it.copy(exerciseIndex = map(it.exerciseIndex)) },
-            log = s.log.map { it.copy(exerciseIndex = map(it.exerciseIndex)) },
-        )
+        val r = s.reindexed(::map)
         val step = r.step ?: return r
         val cur = step.exerciseIndex
         val others = r.remainingOrder().filter { it != cur }.sorted()

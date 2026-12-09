@@ -153,7 +153,17 @@ object AppState {
 
     /** Throw away everything changed since unlocking, and lock again. */
     fun cancelEdits() {
-        draftBase?.let { _plan.value = it }
+        draftBase?.let { base ->
+            // A running workout follows the restored exercise order (matched by name).
+            val r = _run.value
+            val now = _plan.value.workout(r?.workoutName ?: "")
+            val old = base.workout(r?.workoutName ?: "")
+            if (r != null && now != null && old != null) {
+                val map = now.exercises.map { e -> old.exercises.indexOfFirst { it.historyKey == e.historyKey } }
+                if (map.none { it < 0 }) _run.value = r.reindexed { i -> map.getOrElse(i) { i } }
+            }
+            _plan.value = base
+        }
         draftBase = null
         _locked.value = true
         val p = _plan.value
