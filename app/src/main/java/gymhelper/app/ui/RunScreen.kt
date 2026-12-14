@@ -231,6 +231,9 @@ fun RunScreen(run: RunState, plan: Plan, locked: Boolean, modifier: Modifier = M
                 }
             }
 
+            // Notes for this workout, any time during it; they're saved with the workout.
+            EditField(run.notes, AppState::setRunNotes, Modifier.fillMaxWidth(), label = "Workout notes", singleLine = false)
+
             val done = run.doneExercises()
             val ahead = run.remainingOrder()
             // Always in plan order; done ones stay in place, ticked, and are skipped when moving on.

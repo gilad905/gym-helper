@@ -238,6 +238,7 @@ object AppState {
         val s = _settings.value
         runner.chooseNext(r, w, exerciseIndex, s.transitionSec, s.defaultRestSec)
     }
+    fun setRunNotes(notes: String) = mutate { it.copy(notes = notes) }
     fun back() = mutate { runner.back(it, now()) }
     fun togglePause() = mutate { runner.togglePause(it, now()) }
     fun addTime(sec: Int) = mutate { runner.addTime(it, sec) }
@@ -272,7 +273,7 @@ object AppState {
 
     private fun saveSession(r: RunState) {
         if (r.log.isEmpty()) return
-        _history.value = _history.value.add(Session(r.startedAt, r.workoutName, r.startedAt, now(), r.log))
+        _history.value = _history.value.add(Session(r.startedAt, r.workoutName, r.startedAt, now(), r.log, notes = r.notes.trim()))
     }
 
     fun ensureService() {

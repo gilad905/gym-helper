@@ -82,6 +82,8 @@ data class RunState(
     val pausedRemaining: Long? = null,
     val startedAt: Long,
     val log: List<SetLog> = emptyList(),
+    /** Workout notes typed during the run; saved with the session. */
+    val notes: String = "",
 ) {
     val step: Step? get() = steps.getOrNull(index)
     val done: Boolean get() = index >= steps.size
