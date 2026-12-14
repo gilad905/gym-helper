@@ -16,7 +16,7 @@ what's next ("Set 2 of 3", "Moving to Seated Row (03)").
 
 Every push to `main` builds the app on GitHub Actions and publishes it as the
 [latest release](../../releases/latest). On the phone, open that page, download
-`gym-helper.apk` and open it (allow "install unknown apps" for your browser once).
+`gym-helper-<version>.apk` (e.g. `gym-helper-0.1.57.apk`) and open it (allow "install unknown apps" for your browser once).
 Updates install over the previous version and keep your data.
 
 ## Plan format

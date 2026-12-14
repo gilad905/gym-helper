@@ -39,9 +39,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk gym-helper.apk
+          # Same version as the app shows in Settings (versionName in app/build.gradle.kts).
+          APK="gym-helper-0.1.${GITHUB_RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest gym-helper.apk \
+          gh release create latest "$APK" \
             --title "Gym Helper (latest build)" \
-            --notes "Build #${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}. On your phone, download gym-helper.apk below and open it to install or update." \
+            --notes "Build #${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}. On your phone, download ${APK} below and open it to install or update." \
             --latest
