@@ -1,5 +1,6 @@
 package gymhelper.app
 
+import gymhelper.core.Durations
 import gymhelper.core.Exercise
 import gymhelper.core.LastNext
 import gymhelper.core.Plan
@@ -57,4 +58,44 @@ fun setLabel(run: RunState): String? {
             ?.let { if (it.phase != null) null else "Set 1 of ${it.totalSets}" }
         StepKind.TIMED -> step.phase?.let { LastNext.phaseLabel(it) } ?: "Set ${step.set} of ${step.totalSets}"
     }
+}
+
+/** What the notification and the home screen widget show for a running workout. */
+data class WorkoutStatus(
+    /** Big line: countdown and stage, e.g. "1:30 · Rest". */
+    val title: String,
+    /** Small line: short machine name and the set, e.g. "Latzug (05) · Set 2 of 3". */
+    val text: String,
+    /** Status bar chip text (Live Update). */
+    val chip: String,
+    /** Main button label, e.g. "Set done". */
+    val primary: String,
+    /** "Mute" or "Unmute". */
+    val mute: String,
+)
+
+/** Null when no workout is running (or it has finished). */
+fun workoutStatus(run: RunState?, plan: Plan, muted: Boolean, now: Long = System.currentTimeMillis()): WorkoutStatus? {
+    if (run == null || run.done) return null
+    val step = run.step ?: return null
+    val t = describe(run, plan)
+    val counting = step.kind != StepKind.SET && (run.counting || run.paused)
+    val time = if (counting || step.kind != StepKind.SET) Durations.format(((run.remainingMs(now) + 999) / 1000).toInt()) else null
+    val stage = when (step.kind) {
+        StepKind.SET -> t.headline                       // "Set 2 of 3"
+        StepKind.REST -> "Rest"
+        StepKind.TRANSITION -> "Next machine"
+        StepKind.TIMED -> t.headline                     // "Warmup", "Main walk", ...
+    } + if (run.paused) " (paused)" else ""
+    // Small line: short machine name (before the dash) and the set.
+    val name = t.exercise?.name?.let { shortName(it) } ?: run.workoutName
+    // (For a set or a timed phase, the big line already says which one.)
+    val set = if (step.kind == StepKind.REST || step.kind == StepKind.TRANSITION) setLabel(run) else null
+    return WorkoutStatus(
+        title = if (time != null) "$time · $stage" else stage,
+        text = listOfNotNull(name, set).joinToString(" · "),
+        chip = time ?: "Set ${step.set}/${step.totalSets}",
+        primary = t.action,
+        mute = if (muted) "Unmute" else "Mute",
+    )
 }

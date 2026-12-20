@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Gym Helper</string>
+    <string name="widget_description">Current machine, set and timer, like the workout notification</string>
 </resources>

@@ -37,5 +37,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Gym rest and exercise timer that beeps when a countdown ends" />
         </service>
+
+        <receiver
+            android:name=".WorkoutWidget"
+            android:exported="false"
+            android:label="Workout">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_workout_info" />
+        </receiver>
     </application>
 </manifest>

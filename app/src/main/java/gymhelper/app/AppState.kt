@@ -24,6 +24,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -105,6 +107,11 @@ object AppState {
         _run.drop(1).debounce(200).onEach {
             if (it == null) File(dir, "run.json").delete() else save("run.json", RunState.serializer(), it)
         }.launchIn(scope)
+
+        // Home screen widget: the service refreshes it while a workout runs; this catches the
+        // workout starting, finishing and being closed.
+        _run.map { it == null to (it?.done == true) }.distinctUntilChanged()
+            .onEach { WorkoutWidget.update(app) }.launchIn(scope)
 
         if (_run.value != null) ensureService()
     }

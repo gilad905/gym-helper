@@ -8,8 +8,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
-import gymhelper.core.Durations
-import gymhelper.core.StepKind
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -77,6 +75,7 @@ class WorkoutService : LifecycleService() {
                     val first = lastKey == null
                     lastKey = key
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+                    WorkoutWidget.update(this@WorkoutService)
                     if (first || secs % 10 == 0L) checkPromoted()
                 }
                 delay(250)
@@ -92,6 +91,7 @@ class WorkoutService : LifecycleService() {
     override fun onDestroy() {
         loop?.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
+        WorkoutWidget.update(this)
         super.onDestroy()
     }
 
@@ -111,33 +111,17 @@ class WorkoutService : LifecycleService() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        if (run == null || run.done) {
-            return b.setContentTitle("Gym Helper").setContentText("Workout finished").build()
-        }
-        val t = describe(run, plan)
-        val step = run.step!!
-        val counting = step.kind != StepKind.SET && (run.counting || run.paused)
-        val time = if (counting || step.kind != StepKind.SET) Durations.format(((run.remainingMs(AppState.now()) + 999) / 1000).toInt()) else null
-        val stage = when (step.kind) {
-            StepKind.SET -> t.headline                       // "Set 2 of 3"
-            StepKind.REST -> "Rest"
-            StepKind.TRANSITION -> "Next machine"
-            StepKind.TIMED -> t.headline                     // "Warmup", "Main walk", ...
-        } + if (run.paused) " (paused)" else ""
-        // Big line: the countdown and stage. Small line: the machine, once.
-        b.setContentTitle(if (time != null) "$time · $stage" else stage)
-        // Small line: short machine name (before the dash) and the set.
-        val name = t.exercise?.name?.let { shortName(it) } ?: run.workoutName
-        // (For a set or a timed phase, the big line already says which one.)
-        val set = if (step.kind == StepKind.REST || step.kind == StepKind.TRANSITION) setLabel(run) else null
-        b.setContentText(listOfNotNull(name, set).joinToString(" · "))
+        val st = workoutStatus(run, plan, AppState.settings.value.muted, AppState.now())
+            ?: return b.setContentTitle("Gym Helper").setContentText("Workout finished").build()
+        b.setContentTitle(st.title)
+        b.setContentText(st.text)
         if (Build.VERSION.SDK_INT >= 36) {
             // Android 16+ Live Update: shows a chip next to the clock in the status bar.
             b.extras.putBoolean("android.requestPromotedOngoing", true) // Notification.EXTRA_REQUEST_PROMOTED_ONGOING
-            b.setShortCriticalText(time ?: "Set ${step.set}/${step.totalSets}")
+            b.setShortCriticalText(st.chip)
         }
-        b.addAction(Notification.Action.Builder(null, t.action, service(ACTION_PRIMARY, 1)).build())
-        b.addAction(Notification.Action.Builder(null, if (AppState.settings.value.muted) "Unmute" else "Mute", service(ACTION_MUTE, 2)).build())
+        b.addAction(Notification.Action.Builder(null, st.primary, service(ACTION_PRIMARY, 1)).build())
+        b.addAction(Notification.Action.Builder(null, st.mute, service(ACTION_MUTE, 2)).build())
         return b.build()
     }
 
