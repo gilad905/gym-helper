@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 
@@ -20,6 +23,10 @@ class WorkoutWidget : AppWidgetProvider() {
         update(context, manager, ids)
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        update(context, manager, intArrayOf(id))
+    }
+
     companion object {
         /** Redraws every placed widget from the current app state. Cheap when none are placed. */
         fun update(context: Context) {
@@ -31,7 +38,29 @@ class WorkoutWidget : AppWidgetProvider() {
         private fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val run = AppState.run.value
             val st = workoutStatus(run, AppState.plan.value, AppState.settings.value.muted, AppState.now())
-            val v = RemoteViews(context.packageName, R.layout.widget_workout)
+            if (Build.VERSION.SDK_INT >= 31) {
+                // Android picks the layout that fits the widget's current size.
+                val views = RemoteViews(
+                    mapOf(
+                        SizeF(150f, 30f) to build(context, R.layout.widget_workout_row, run, st),
+                        SizeF(150f, TALL_DP) to build(context, R.layout.widget_workout, run, st),
+                    ),
+                )
+                manager.updateAppWidget(ids, views)
+            } else {
+                for (id in ids) {
+                    val h = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, TALL_DP.toInt())
+                    val layout = if (h >= TALL_DP) R.layout.widget_workout else R.layout.widget_workout_row
+                    manager.updateAppWidget(id, build(context, layout, run, st))
+                }
+            }
+        }
+
+        /** Height (dp) from which the buttons go under the text instead of beside it. */
+        private const val TALL_DP = 100f
+
+        private fun build(context: Context, layout: Int, run: gymhelper.core.RunState?, st: WorkoutStatus?): RemoteViews {
+            val v = RemoteViews(context.packageName, layout)
             v.setOnClickPendingIntent(
                 R.id.widget_root,
                 PendingIntent.getActivity(
@@ -52,7 +81,7 @@ class WorkoutWidget : AppWidgetProvider() {
                 v.setOnClickPendingIntent(R.id.widget_primary, service(context, WorkoutService.ACTION_PRIMARY, 11))
                 v.setOnClickPendingIntent(R.id.widget_mute, service(context, WorkoutService.ACTION_MUTE, 12))
             }
-            manager.updateAppWidget(ids, v)
+            return v
         }
 
         // A foreground-service start: allowed from a widget tap even if the service isn't running.
